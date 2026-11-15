@@ -152,6 +152,9 @@ services:
         source: ./models
         target: /models
         read_only: true
+      # Strata is NOT read-only: the engine writes its runtime data into the
+      # checkout dir (./strata on the host) — see setup-strata.sh.
+      - ./strata:/strata
       - ./llama-swap/config.yaml:/etc/llama-swap/config/config.yaml
     networks:
       - ai-net

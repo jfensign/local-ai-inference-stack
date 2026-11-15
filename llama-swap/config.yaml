@@ -32,3 +32,18 @@ models:
       --kv-capacity auto --kv-dtype int8
       --vision
 
+  strata-nvfp4:
+    # Strata engine, Qwen3.8-Flash-Next NVFP4 (125B MoE, GPTQ Strata pack).
+    # Self-contained under ./strata (gitignored, see setup-strata.sh): venv,
+    # prebuilt engine, ~119 GiB pack, runtime data. /health answers only once
+    # the model is fully loaded, so healthCheckTimeout covers the 4-6 min cold
+    # load. `exec` puts SIGTERM on the engine directly so the GPU frees <2s
+    # for llama-swap to swap a ninfer model in.
+    cmd: >-
+      sh -c 'cd /strata && exec .venv/bin/python serve/server.py
+      --engine strata --config /strata/strata-nvfp4-nvfp4.json --port ${PORT}'
+    env: ["STRATA_ALLOWED_HOSTS=llama-swap"]
+    checkEndpoint: /health
+    healthCheckTimeout: 900
+    ttl: 1800
+

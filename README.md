@@ -105,6 +105,30 @@ success. `E2E_REPO=<url-or-path>` points it at a specific clone source.
 3. Request that model id on `localhost:8080` — no restart of existing
    processes needed; llama-swap spawns the new one on demand.
 
+### Strata (Qwen3.8-Flash-Next NVFP4, 125B MoE)
+
+A self-contained backend on the [Strata](https://github.com/Niko1221/Strata)
+engine, run inside the existing llama-swap container (no new service). One
+command, idempotent:
+
+```bash
+./setup-strata.sh
+```
+
+It clones Strata into `./strata` (pinned rev, git-ignored) and runs Strata's
+own setup inside the `llama-swap:local` image, which downloads the ~120 GiB
+NVFP4 GPTQ pack (resumable, sha256-verified) and generates
+`./strata/strata-nvfp4-nvfp4.json`. The first run takes a while; later runs skip
+completed phases.
+
+- **Use:** request `model: "strata-nvfp4"` on `localhost:8088` (that is
+  llama-swap's key, not the engine's model id).
+- **Cold load:** the first request blocks ~5 min while the 125B model loads
+  into RAM + GPU; the registry block's `healthCheckTimeout: 900` covers it,
+  and `ttl: 1800` keeps it resident for 30 min afterwards.
+- **Swap:** llama-swap stops a resident ninfer model to free the GPU before
+  loading Strata and swaps back after the TTL expires.
+
 ## Configuration
 
 - **`.env`** (git-ignored; copy from `.env.example`): host uid/gid, HF token,

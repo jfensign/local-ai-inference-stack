@@ -1,5 +1,7 @@
 # Large model downloads & binaries
 models/
+# Strata checkout + generated configs (setup-strata.sh clones it; never commit)
+strata/
 *.gguf
 
 # Env

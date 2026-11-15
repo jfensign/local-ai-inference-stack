@@ -42,8 +42,9 @@ image.
   `FAMILIES["nvfp4"]` tag `nvfp4-`, `MODELS["NVFP4"]` is `nvidia_only` with
   `download_gb 128.0, ram_gb 80, arena_gb 68.0` — the 124 GiB host runs FULL mode, no
   `--resident-budget-gib`).
-- Generated config file: `strata-nvfp4.json` (setup.py writes
-  `home() / f"strata-{tag.lower()}.json"`, i.e. `./strata/strata-nvfp4.json`), containing
+- Generated config file: `strata-nvfp4-nvfp4.json` (setup.py names it
+  `strata-{family-tag}-{model-name}.json` — family `nvfp4` + model `NVFP4` — and the
+  llama-swap registry key `strata-nvfp4` is its own alias, not the file name), containing
   `{"exe": <engine>, "args": [...]}` with absolute `/strata/...` paths.
 - llama-swap `config.yaml` key: `strata-nvfp4`. llama-swap routes by its own key (the
   server internally reports model id `qwen3.8-flash-next`); clients request model
@@ -161,20 +162,20 @@ image.
   volume mapping `./strata:/strata` (added in Task 4 — run the one-off `docker run` with
   explicit `-v` flags so it does not depend on compose config existing yet).
 - Produces: `./strata/.venv`, the prebuilt engine under `./strata`, `./strata/data/`
-  (≈119 GiB: `packs/nvfp4/` + `models/` GGUFs), and `./strata/strata-nvfp4.json`
+  (≈119 GiB: `packs/nvfp4/` + `models/` GGUFs), and `./strata/strata-nvfp4-nvfp4.json`
   containing `{"exe": ..., "args": [...]}` with `/strata/...` absolute paths.
 
 **Steps:**
-- [ ] Append to `setup-strata.sh`: if `strata/strata-nvfp4.json` is missing, run:
+- [ ] Append to `setup-strata.sh`: if `strata/strata-nvfp4-nvfp4.json` is missing, run:
       `docker run --rm --gpus all -v "$PWD/strata:/strata" -w /strata llama-swap:local
       sh -c './setup.sh --yes --no-start --family nvfp4 --model NVFP4 --data-dir
-      /strata/data'`; else `say "strata-nvfp4.json present — skipping in-container
+      /strata/data'`; else `say "strata-nvfp4-nvfp4.json present — skipping in-container
       setup"`. This is the long step: setup.py downloads the model pack itself
       (~119 GiB into /strata/data, idempotent/resumable/sha256-verified) plus the
       prebuilt engine, and builds the venv.
 - [ ] After the docker phase, verify inside the host tree:
-      `test -s strata/strata-nvfp4.json` and `python3 -c
-      "import json,sys; c=json.load(open('strata/strata-nvfp4.json'));
+      `test -s strata/strata-nvfp4-nvfp4.json` and `python3 -c
+      "import json,sys; c=json.load(open('strata/strata-nvfp4-nvfp4.json'));
       assert c.get('exe') and c.get('args'), c"` (the generated config is parseable JSON
       with non-empty exe and args).
 - [ ] Verify the pack landed and is the right size: `du -sh strata/data` ≈ 120 GiB
@@ -216,7 +217,7 @@ image.
         # the engine directly so the GPU frees <2s for llama-swap to swap ninfer in.
         cmd: >-
           sh -c 'cd /strata && exec .venv/bin/python serve/server.py
-          --engine strata --config /strata/strata-nvfp4.json --port ${PORT}'
+          --engine strata --config /strata/strata-nvfp4-nvfp4.json --port ${PORT}'
         env: ["STRATA_ALLOWED_HOSTS=llama-swap"]
         checkEndpoint: /health
         healthCheckTimeout: 900
@@ -247,12 +248,12 @@ image.
 - [ ] Verify the exact paths the `cmd` uses exist from INSIDE the running service
       container:
       `docker compose exec -T llama-swap sh -c 'test -f /strata/.venv/bin/python &&
-      test -f /strata/serve/server.py && test -f /strata/strata-nvfp4.json && echo
+      test -f /strata/serve/server.py && test -f /strata/strata-nvfp4-nvfp4.json && echo
       ok'` → `ok`.
 - [ ] Confirm the generated config's `exe` and `args` paths also resolve from inside
       the container:
       `docker compose exec -T llama-swap python3 -c "import json,os; c=json.load(open(
-      '/strata/strata-nvfp4.json')); assert os.path.exists(c['exe']), c['exe'];
+      '/strata/strata-nvfp4-nvfp4.json')); assert os.path.exists(c['exe']), c['exe'];
       print('exe ok')"`.
 - [ ] Trigger a cold load through the public endpoint and confirm it survives the full
       load (10-min timeout):

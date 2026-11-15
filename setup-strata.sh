@@ -6,7 +6,7 @@
 #   2. (added in a later phase) runs Strata's in-container setup inside the
 #      llama-swap:local image; setup.py downloads the model pack itself into
 #      ./strata/data (idempotent, resumable, sha256-verified) and produces
-#      ./strata/strata-nvfp4.json
+#      ./strata/strata-nvfp4-nvfp4.json
 #
 # The pack is NOT pulled via the hf-downloader compose service: its ./models
 # layout cannot feed setup.py's data/packs/nvfp4 layout, and a second copy
@@ -46,4 +46,35 @@ fi
 [ "$(git -C "$STRATA_DIR" rev-parse HEAD)" = "$STRATA_REV" ] \
   || fail "strata checkout is not at pinned rev $STRATA_REV"
 
-# (Phase 2 — in-container setup — appended in a later task.)
+# --- 2. In-container setup ---------------------------------------------------
+# Runs Strata's own setup.py INSIDE the llama-swap:local image so the venv and
+# generated config match the runtime interpreter (Python 3.12). setup.py:
+#   * creates /strata/.venv
+#   * fetches the prebuilt engine (signed feed, digest-verified)
+#   * downloads the ~119 GiB NVFP4 pack into /strata/data (resumable, sha256)
+# The image lacks ensurepip, so python3.12-venv + git are installed via apt
+# first (cheap, re-run every time; the whole phase skips once done).
+# NOTE: --entrypoint sh is required — the image's ENTRYPOINT is the llama-swap
+# server binary, which eats all arguments.
+if [ ! -f "$STRATA_DIR/strata-nvfp4-nvfp4.json" ]; then
+  say "Running Strata in-container setup (~119 GiB download, can take hours)"
+  docker run --rm --entrypoint sh --gpus all \
+    -v "$PWD/$STRATA_DIR:/strata" \
+    -w /strata \
+    llama-swap:local \
+    -c 'apt-get update -qq >/dev/null && apt-get install -y -qq python3.12-venv git >/dev/null && exec ./setup.sh --yes --no-start --family nvfp4 --model NVFP4 --data-dir /strata/data'
+else
+  say "strata-nvfp4-nvfp4.json present — skipping in-container setup"
+fi
+
+# --- 3. Verify ----------------------------------------------------------------
+# setup.py exits 0 even when a download step fails, so the presence of the
+# generated config is the honest completion signal the gate above keys on.
+python3 - "$STRATA_DIR/strata-nvfp4-nvfp4.json" <<'EOF'
+import json, sys
+path = sys.argv[1]
+cfg = json.load(open(path))
+assert cfg.get("exe"), f"{path}: missing exe"
+assert cfg.get("args"), f"{path}: missing args"
+print(f"config OK: {path} exe={cfg['exe']}, model={cfg.get('model_name')}, args={len(cfg['args'])} items")
+EOF

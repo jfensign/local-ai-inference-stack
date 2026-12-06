@@ -2,10 +2,16 @@
   "schema": 1,
   "parts": [
     {
-      "stl": "organizer/stl/collar.stl",
-      "sha256": "daea5d4f11a7991012c60c01a86567ab1121c570611fcdb8fd21e1564cf18252",
-      "bytes": 187220,
-      "seconds": 0.6
+      "stl": "organizer/stl/base_plate.stl",
+      "sha256": "394b614c0872228f5503b7f7a959cebac78fa46a1e8c3301a301d306374a9e2d",
+      "bytes": 349528,
+      "seconds": 0.7
+    },
+    {
+      "stl": "organizer/stl/roller.stl",
+      "sha256": "6136268feff1c5571a556ecd6455593073cdb3d71f2110e5bf1dac6a6079eb3b",
+      "bytes": 40940,
+      "seconds": 0.1
     }
   ]
 }

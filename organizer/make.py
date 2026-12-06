@@ -24,6 +24,8 @@ STL_DIR = ROOT / "stl"
 # (stl stem, scad source, extra command-line defines) — Task 7 completes this.
 PARTS = [
     ("collar", "collar.scad", []),
+    ("base_plate", "base_plate.scad", []),
+    ("roller", "roller.scad", []),
 ]
 
 

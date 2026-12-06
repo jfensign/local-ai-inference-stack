@@ -40,6 +40,13 @@ RACE_PCD = 27
 ROLLER_D = 6
 ROLLER_H = 5
 N_ROLLERS = 10  # per race; errata: 24 cannot fit PCD 27
+RACE_FLOOR_Z = 6  # errata: floor + ROLLER_H == TIER_Z[0]; channel r 10.2-16.6
+RACE_R_IN = 10.2
+RACE_R_OUT = 16.6
+PLATE_D = 150
+PLATE_T = 8
+POST_RECESS_D = 16
+POST_RECESS_DEPTH = 3
 CH_WALL_H = 3
 
 # --- tier planes, disc underside (spec: T1 z=11, T2 z=149, T3 z=295) --------

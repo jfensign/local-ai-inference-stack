@@ -14,32 +14,32 @@ import itertools
 from math import pi, sin
 
 # --- bottles (spec "Constraints" rows 1-2) ---------------------------------
-BOTTLE30 = (33, 114)        # 30 ml dropper: Ø33 × 114 mm tall
-BOTTLE60 = (38.9, 131)      # 60 ml dropper: Ø38.9 × 131 mm tall
+BOTTLE30 = (33, 114)  # 30 ml dropper: Ø33 × 114 mm tall
+BOTTLE60 = (38.9, 131)  # 60 ml dropper: Ø38.9 × 131 mm tall
 
 # --- carousel disc (spec: Ø142 × 10; 7 pockets Ø40 × 6 deep at r = 48.5) ---
 DISC_D = 142
 DISC_T = 10
-POCKET_R = 20               # Ø40 pocket
+POCKET_R = 20  # Ø40 pocket
 POCKET_DEPTH = 6
 POCKET_RING_R = 48.5
-N_POCKETS = 7               # errata: 8 overlapped (chord 37.1 mm)
+N_POCKETS = 7  # errata: 8 overlapped (chord 37.1 mm)
 
 # --- hub per tier (spec: Ø37 OD × Ø17 bore on Ø16 post, ±0.5 radial play) --
 HUB_OD = 37
 HUB_BORE = 17
-HUB_H = (125, 133, 15)      # T1 125, T2 133, T3 stub 15 (Task 4 re-derives)
+HUB_H = (125, 133, 15)  # T1 125, T2 133, T3 stub 15 (Task 4 re-derives)
 
 # --- center post (spec: Ø16 tube, two 163 mm segments, base z=5, top z=331) -
 POST_D = 16
-POST_BASE_Z = 5             # stands in Ø16 × 3 recess in the base plate
+POST_BASE_Z = 5  # stands in Ø16 × 3 recess in the base plate
 POST_TOP_Z = 331
 
 # --- bearing race (spec: PCD Ø27, rollers Ø6 × 5, channel walls 3 tall) -----
 RACE_PCD = 27
 ROLLER_D = 6
 ROLLER_H = 5
-N_ROLLERS = 10              # per race; errata: 24 cannot fit PCD 27
+N_ROLLERS = 10  # per race; errata: 24 cannot fit PCD 27
 CH_WALL_H = 3
 
 # --- tier planes, disc underside (spec: T1 z=11, T2 z=149, T3 z=295) --------
@@ -57,11 +57,11 @@ PITCH = 43
 # NOTE: the plan literal CELL_X=(50.5, 93.5, 136.5, 178.5) contradicts the
 # spec: ±64.5 about center 115 gives 179.5, and 178.5 breaks the 43 mm pitch.
 # Spec wins; see test_tray_fit_flange_overlap / contradictions report.
-CELL_X = (50.5, 93.5, 136.5, 179.5)   # from tray x=0 end
-POST_X = (14, 216)                     # = 115 ± 101
+CELL_X = (50.5, 93.5, 136.5, 179.5)  # from tray x=0 end
+POST_X = (14, 216)  # = 115 ± 101
 FLANGE_W = 28
 FLANGE_T = 10
-POST_SQ = 28                # block post: 28 × 28 hollow tube
+POST_SQ = 28  # block post: 28 × 28 hollow tube
 
 # --- locating tongue (spec: 22 × 22 × 3 on post top; flange recess
 #     22.4 × 22.4 × 3.2 → 0.4 mm/side clearance) -----------------------------
@@ -73,6 +73,13 @@ TONGUE_CLR = 0.4
 # (skirt Ø40.5, flange Ø41.5, throat Ø34, skirt height 6, flange thickness 2.5)
 # Spec: skirt Ø40.5 × 6 press into Ø40 pocket; flange Ø41.5 × 2.5; throat Ø34.
 COLLAR = (40.5, 2.5, 41.5, 34, 6)
+(
+    COLLAR_SKIRT_D,
+    COLLAR_FLANG_T,
+    COLLAR_FLANG_D,
+    COLLAR_THROAT_D,
+    COLLAR_SKIRT_H,
+) = COLLAR
 
 # --- derived invariants (plan Task 1; AssertionError on import if wrong) -----
 
@@ -93,9 +100,9 @@ assert TIER_Z[1] - (TIER_Z[0] + DISC_T - POCKET_DEPTH + BOTTLE60[1]) == 3, (
 assert TRAY_BODY + 2 * FLANGE_W == TRAY_LEN, "tray body + flanges != TRAY_LEN"
 
 # pocket pitch: CELL_X spacing equals the 43 mm spec pitch
-assert all(
-    round(b - a, 9) == PITCH for a, b in itertools.pairwise(CELL_X)
-), "CELL_X spacing != PITCH"
+assert all(round(b - a, 9) == PITCH for a, b in itertools.pairwise(CELL_X)), (
+    "CELL_X spacing != PITCH"
+)
 
 # carousel pocket ring (errata 2026-12-07): 7 pockets at r = 48.5 give chord
 # 42.09 mm -> 2.09 mm webs and keep the 2.5 mm rim wall. Eight Ø40 pockets
@@ -108,6 +115,4 @@ assert POCKET_RING_R + POCKET_R <= DISC_D / 2 - 2.0, "pocket breaches rim wall"
 assert POCKET_RING_R - POCKET_R >= HUB_OD / 2 + 2.0, "pocket breaches hub wall"
 
 # race rollers: 10 × Ø6 on PCD Ø27 clear each other (adjacent chord 8.34 mm)
-assert 2 * (RACE_PCD / 2) * sin(pi / N_ROLLERS) > ROLLER_D + 1.0, (
-    "race rollers touch"
-)
+assert 2 * (RACE_PCD / 2) * sin(pi / N_ROLLERS) > ROLLER_D + 1.0, "race rollers touch"

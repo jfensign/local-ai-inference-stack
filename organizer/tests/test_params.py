@@ -18,6 +18,7 @@ from gen_scad import write_params_scad
 
 # ---------------------------------------------------------------- invariants
 
+
 def test_post_segment_sum_reaches_top():
     # Plan: POST_BASE_Z + 2*163 == POST_TOP_Z
     assert params.POST_BASE_Z + 2 * 163 == params.POST_TOP_Z
@@ -134,12 +135,19 @@ def test_transcription_spot_check():
         "28 x 28 x 10 landing flanges": 28,
         "post centers at x = +/-101 (from tray center 115)": (14, 216),
         "22 x 22 x 3 locating tongue": (22, 3),
-        "collar skirt D40.5 x 6, flange D41.5 x 2.5, throat D34": (40.5, 2.5, 41.5, 34, 6),
+        "collar skirt D40.5 x 6, flange D41.5 x 2.5, throat D34": (
+            40.5,
+            2.5,
+            41.5,
+            34,
+            6,
+        ),
     }
     assert SPEC_TRANSCRIPTION == expected
 
 
 # --------------------------------------------------------------- gen_scad
+
 
 def test_write_params_scad_emits_expected_lines(tmp_path):
     out = tmp_path / "params.scad"

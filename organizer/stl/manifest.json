@@ -1,0 +1,11 @@
+{
+  "schema": 1,
+  "parts": [
+    {
+      "stl": "organizer/stl/collar.stl",
+      "sha256": "daea5d4f11a7991012c60c01a86567ab1121c570611fcdb8fd21e1564cf18252",
+      "bytes": 187220,
+      "seconds": 0.6
+    }
+  ]
+}

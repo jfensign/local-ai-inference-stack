@@ -5,22 +5,24 @@ Every number here is transcribed 1:1 from the approved spec:
 Invariants per the plan:
   docs/superpowers/plans/2026-12-07-carousel-organizer.md (Task 1)
 
-Units: mm. Where a plan invariant contradicts the spec's own numbers the
-discrepancy is noted at the affected constant and encoded as a strict-xfail
-test in tests/test_params.py — never silently resolved here.
+Units: mm. Spec errata applied 2026-12-07 (see spec "Errata" note): 7 pockets
+per carousel tier (8 overlapped), 10 race rollers per race. Plan invariants
+that contradicted the spec's geometry were arbitrated, not silently resolved.
 """
+
+from math import pi, sin
 
 # --- bottles (spec "Constraints" rows 1-2) ---------------------------------
 BOTTLE30 = (33, 114)        # 30 ml dropper: Ø33 × 114 mm tall
 BOTTLE60 = (38.9, 131)      # 60 ml dropper: Ø38.9 × 131 mm tall
 
-# --- carousel disc (spec: Ø142 × 10; 8 pockets Ø40 × 6 deep at r = 48.5) ---
+# --- carousel disc (spec: Ø142 × 10; 7 pockets Ø40 × 6 deep at r = 48.5) ---
 DISC_D = 142
 DISC_T = 10
 POCKET_R = 20               # Ø40 pocket
 POCKET_DEPTH = 6
 POCKET_RING_R = 48.5
-N_POCKETS = 8
+N_POCKETS = 7               # errata: 8 overlapped (chord 37.1 mm)
 
 # --- hub per tier (spec: Ø37 OD × Ø17 bore on Ø16 post, ±0.5 radial play) --
 HUB_OD = 37
@@ -36,6 +38,7 @@ POST_TOP_Z = 331
 RACE_PCD = 27
 ROLLER_D = 6
 ROLLER_H = 5
+N_ROLLERS = 10              # per race; errata: 24 cannot fit PCD 27
 CH_WALL_H = 3
 
 # --- tier planes, disc underside (spec: T1 z=11, T2 z=149, T3 z=295) --------
@@ -84,10 +87,8 @@ assert TIER_Z[1] - (TIER_Z[0] + DISC_T - POCKET_DEPTH + BOTTLE60[1]) == 3, (
 )
 
 # tray ends flush: body + two flanges spans the tray length exactly.
-# PLAN CONTRADICTION: the plan asserts `TRAY_BODY + 2*FLANGE_W - 0.5 ==
-# TRAY_LEN` (0.5 mm cheek overlap); the spec's own numbers (174 + 2×28)
-# sum to exactly 230 with no overlap stated. Spec sum asserted; the plan
-# form is preserved as a strict-xfail test for human arbitration.
+# (Errata: the plan's `- 0.5` cheek-overlap form was wrong; spec numbers
+# 174 + 2×28 = 230 sum exactly, flanges flush with both tray ends.)
 assert TRAY_BODY + 2 * FLANGE_W == TRAY_LEN, "tray body + flanges != TRAY_LEN"
 
 # pocket pitch: CELL_X spacing equals the 43 mm spec pitch
@@ -95,9 +96,17 @@ assert all(
     round(b - a, 9) == PITCH for a, b in zip(CELL_X, CELL_X[1:], strict=False)
 ), "CELL_X spacing != PITCH"
 
-# PLAN CONTRADICTION (not asserted here): the plan requires the carousel
-# chord 2*POCKET_RING_R*sin(pi/8) == 42.0 ± 0.05 ("2.0 mm webs"). With the
-# spec's own r=48.5 and 8 pockets the chord is 37.12 mm — the Ø40 pockets
-# would overlap by ~2.9 mm and no ring radius satisfies both chord 42.0 and
-# the spec's 2.5 mm rim wall. Kept as a strict-xfail test; do not "fix" by
-# silently changing POCKET_RING_R.
+# carousel pocket ring (errata 2026-12-07): 7 pockets at r = 48.5 give chord
+# 42.09 mm -> 2.09 mm webs and keep the 2.5 mm rim wall. Eight Ø40 pockets
+# would overlap by 2.9 mm; POCKET_RING_R is fixed by the rim/hub clearance.
+assert abs(2 * POCKET_RING_R * sin(pi / N_POCKETS) - 42.09) <= 0.05, (
+    "pocket chord != 42.09 mm"
+)
+assert 2 * POCKET_RING_R * sin(pi / N_POCKETS) - 2 * POCKET_R >= 2.0, "web < 2 mm"
+assert POCKET_RING_R + POCKET_R <= DISC_D / 2 - 2.0, "pocket breaches rim wall"
+assert POCKET_RING_R - POCKET_R >= HUB_OD / 2 + 2.0, "pocket breaches hub wall"
+
+# race rollers: 10 × Ø6 on PCD Ø27 clear each other (adjacent chord 8.34 mm)
+assert 2 * (RACE_PCD / 2) * sin(pi / N_ROLLERS) > ROLLER_D + 1.0, (
+    "race rollers touch"
+)

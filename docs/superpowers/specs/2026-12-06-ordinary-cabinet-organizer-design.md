@@ -17,8 +17,8 @@ The cabinet collects The Ordinary bottles loose on one shelf: they topple when t
 ┌──────────────────┐ 11mm ┌──────────────────────────────────┐
 │   CAROUSEL       │      │  FIXED SIDE BLOCK                │
 │   Ø142 disc ×3   │      │  4-cell trays ×3 tiers (12 slots)│
-│   8 pockets/tier │      │  Ø40 pockets @ 43 mm pitch       │
-│   (24 slots, any │      │  takes the 60 ml bottles         │
+│   7 pockets/tier │      │  Ø40 pockets @ 43 mm pitch       │
+│   (21 slots, any │      │  takes the 60 ml bottles         │
 │    size incl.    │      │  held by end-post stacks         │
 │    60 ml)        │      │  (2 × 149 + 2 × 136 mm posts)    │
 └──────────────────┘      └──────────────────────────────────┘
@@ -29,7 +29,9 @@ Two **independent units**, each optionally fixed to the shelf with two Command
 strips (no drilling). A 440 mm shared base plate was rejected: it doesn't fit a
 250 mm-class bed and buys nothing for a static cabinet.
 
-**Capacity: 24 spinning + 12 fixed = 36 slots** for ~30 bottles (mostly 30 ml).
+**Capacity: 21 spinning + 12 fixed = 33 slots** for ~30 bottles (mostly 30 ml).
+
+> **Errata 2026-12-07 (plan Task 1 review):** pockets/tier 8→7 — eight Ø40 pockets at r 48.5 overlap (chord 2·48.5·sin(π/8) = 37.1 mm); seven give chord 42.09 mm, 2.1 mm webs, same 2.5 mm rim wall. Roller BOM 24→30: 24 cannot fit a PCD Ø27 race (adjacent chord 3.5 mm < Ø6); 10 per race × 3 races.
 
 ## Goals
 
@@ -58,7 +60,7 @@ strips (no drilling). A 440 mm shared base plate was rejected: it doesn't fit a
 | 30 ml dropper bottle | Ø33 mm × 114 mm tall (incl. dropper cap) |
 | 60 ml dropper bottle | Ø38.9 mm × 131 mm tall |
 | Cabinet interior | ≥ 445 × 150 mm clear, ≥ 500 mm tall (user-confirmed) |
-| Carousel disc | Ø142 × 10 mm; 8 pockets at r = 48.5 mm, Ø40 × 6 mm deep. Chord pitch 42.0 mm → 2.0 mm webs, 2.5 mm rim wall |
+| Carousel disc | Ø142 × 10 mm; 7 pockets at r = 48.5 mm, Ø40 × 6 mm deep. Chord pitch 42.09 mm → 2.1 mm webs, 2.5 mm rim wall |
 | Center post | Ø16 mm tube, in two 163 mm segments joined by a Ø10 mm internal pin socket; stands in a Ø16 × 3 recess in the base plate (post base z = 5); top at z = 331 |
 | Base plate | Ø150 × 8 mm with bearing race, post recess; sits under the disc (disc overhangs 4 mm/side) |
 | Hub (per tier) | Ø37 OD × Ø17 bore on the Ø16 post → ±0.5 mm radial play; heights: T1 125 mm, T2 133 mm, T3 stub 15 mm |
@@ -73,7 +75,7 @@ strips (no drilling). A 440 mm shared base plate was rejected: it doesn't fit a
 ## Corrections made while detailing (vs. what was said in chat)
 
 1. **Bearing pitch circle Ø27, not Ø43.2.** At the chat number the rollers sat outside the Ø37 hub they were supposed to carry — nothing above them. Ø27 puts the rollers under the hub's load annulus. Same flat-roller ring-race concept as approved.
-2. **Carousel pockets are standard Ø40, not slim Ø37.** At 8 pockets the chord is 42 mm, which fits the standard Ø40 pocket and standard Ø41.5-flange collar with a 2 mm web on a Ø142 disc (cabinet is 150 deep; ±0.5 wobble still clears). Consequence: **60 ml bottles DO fit the carousel** — the chat's "30 ml-only, 24 slim collars" constraint is gone. One collar design for the whole system; flange standardized at Ø41.5 (was Ø43 in the tray design, which touched at 43 pitch).
+2. **Carousel pockets are standard Ø40, not slim Ø37.** At 7 pockets the chord is 42.1 mm, which fits the standard Ø40 pocket and standard Ø41.5-flange collar with a 2 mm web on a Ø142 disc (cabinet is 150 deep; ±0.5 wobble still clears). Consequence: **60 ml bottles DO fit the carousel** — the chat's "30 ml-only, 24 slim collars" constraint is gone. One collar design for the whole system; flange standardized at Ø41.5 (was Ø43 in the tray design, which touched at 43 pitch).
 
 ## Mechanics as decided
 
@@ -91,10 +93,10 @@ strips (no drilling). A 440 mm shared base plate was rejected: it doesn't fit a
 | Base plate Ø150 × 8 (race) | 1 | flat | ~0.8 h |
 | Post segment Ø16 × 163 (socket ends) | 2 | standing | ~0.7 h ea |
 | Snap cap | 1 | standing | ~0.3 h |
-| Rollers Ø6 × 5 | 24 | a batch, standing | ~0.4 h total |
+| Rollers Ø6 × 5 | 30 (10/race × 3) + spares | a batch, standing | ~0.4 h total |
 | Trays (230 × 46, 4 cells) | 3 | flat | ~1 h ea |
 | Block posts 149 / 136 | 2 + 2 | standing | ~1 h ea |
-| Collars | 24 + spares | flat batch | ~15 min ea |
+| Collars | 33 + spares | flat batch | ~15 min ea |
 
 Total ≈ 18–20 h, PETG (or PLA) — 3 walls, 10 % infill, 0.2 mm layers.
 

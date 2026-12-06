@@ -32,17 +32,10 @@ def test_block_t3_post_stack():
     assert 159 + 136 == params.TIER_Z[2]
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="CONTRADICTION: plan asserts TRAY_BODY+2*FLANGE_W-0.5==TRAY_LEN "
-    "(0.5 mm cheek overlap); spec numbers 174+2*28==230 sum exactly. "
-    "Needs human arbitration; spec sum currently implemented.",
-)
-def test_tray_fit_flange_overlap():
-    # Plan (as written): TRAY_BODY + 2*FLANGE_W - 0.5 == TRAY_LEN
-    # Spec transcription: 174 + 2*28 == 230 exactly (flanges flush with both
-    # tray ends, no overlap stated) -> this planned invariant FAILS by 0.5 mm.
-    assert params.TRAY_BODY + 2 * params.FLANGE_W - 0.5 == params.TRAY_LEN
+def test_tray_fit_flush_ends():
+    # Errata 2026-12-07: plan's `-0.5` cheek-overlap form was wrong; the
+    # spec sums exactly: 174 + 2*28 == 230, flanges flush with both ends.
+    assert params.TRAY_BODY + 2 * params.FLANGE_W == params.TRAY_LEN
 
 
 def test_60ml_on_T1_clearance_under_T2():
@@ -54,18 +47,20 @@ def test_60ml_on_T1_clearance_under_T2():
     assert clearance == 3
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="CONTRADICTION: plan requires chord 2*r*sin(pi/8)==42.0 +/-0.05 "
-    "(2.0 mm webs); with the spec's own r=48.5 and 8 pockets the chord is "
-    "37.12 mm and D40 pockets overlap ~2.9 mm. No ring radius satisfies both "
-    "chord 42.0 and the spec's 2.5 mm rim wall. Needs human arbitration.",
-)
-def test_carousel_chord_pitch_is_42():
-    # Plan: 2*POCKET_RING_R*sin(pi/8) == 42.0 (+/-0.05)
-    # Spec: "8 pockets at r = 48.5 mm ... Chord pitch 42.0 mm"
-    chord = 2 * params.POCKET_RING_R * math.sin(math.pi / 8)
-    assert abs(chord - 42.0) <= 0.05
+def test_carousel_chord_and_webs():
+    # Errata 2026-12-07: 7 pockets/tier (eight Ø40 pockets at r=48.5 overlap
+    # by 2.9 mm). Chord 42.09 mm -> webs >= 2 mm, rim and hub walls >= 2 mm.
+    chord = 2 * params.POCKET_RING_R * math.sin(math.pi / params.N_POCKETS)
+    assert abs(chord - 42.09) <= 0.05
+    assert chord - 2 * params.POCKET_R >= 2.0
+    assert params.POCKET_RING_R + params.POCKET_R <= params.DISC_D / 2 - 2.0
+    assert params.POCKET_RING_R - params.POCKET_R >= params.HUB_OD / 2 + 2.0
+
+
+def test_rollers_fit_race_ring():
+    # 10 rollers Ø6 on PCD Ø27: adjacent chord 8.34 mm > Ø6 + 1 mm running gap
+    chord = 2 * (params.RACE_PCD / 2) * math.sin(math.pi / params.N_ROLLERS)
+    assert chord > params.ROLLER_D + 1.0
 
 
 def test_collar_throat_centers_30ml_never_grips():
@@ -98,7 +93,7 @@ SPEC_TRANSCRIPTION = {
     "30 ml dropper bottle D33 x 114": params.BOTTLE30,
     "60 ml dropper bottle D38.9 x 131": params.BOTTLE60,
     "carousel disc D142 x 10": (params.DISC_D, params.DISC_T),
-    "8 pockets at r = 48.5": (params.N_POCKETS, params.POCKET_RING_R),
+    "7 pockets at r = 48.5": (params.N_POCKETS, params.POCKET_RING_R),
     "pockets D40 x 6 mm deep": (params.POCKET_R, params.POCKET_DEPTH),
     "center post D16 tube": params.POST_D,
     "post base z = 5": params.POST_BASE_Z,
@@ -124,7 +119,7 @@ def test_transcription_spot_check():
         "30 ml dropper bottle D33 x 114": (33, 114),
         "60 ml dropper bottle D38.9 x 131": (38.9, 131),
         "carousel disc D142 x 10": (142, 10),
-        "8 pockets at r = 48.5": (8, 48.5),
+        "7 pockets at r = 48.5": (7, 48.5),
         "pockets D40 x 6 mm deep": (20, 6),
         "center post D16 tube": 16,
         "post base z = 5": 5,

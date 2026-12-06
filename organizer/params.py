@@ -10,6 +10,7 @@ per carousel tier (8 overlapped), 10 race rollers per race. Plan invariants
 that contradicted the spec's geometry were arbitrated, not silently resolved.
 """
 
+import itertools
 from math import pi, sin
 
 # --- bottles (spec "Constraints" rows 1-2) ---------------------------------
@@ -93,7 +94,7 @@ assert TRAY_BODY + 2 * FLANGE_W == TRAY_LEN, "tray body + flanges != TRAY_LEN"
 
 # pocket pitch: CELL_X spacing equals the 43 mm spec pitch
 assert all(
-    round(b - a, 9) == PITCH for a, b in zip(CELL_X, CELL_X[1:], strict=False)
+    round(b - a, 9) == PITCH for a, b in itertools.pairwise(CELL_X)
 ), "CELL_X spacing != PITCH"
 
 # carousel pocket ring (errata 2026-12-07): 7 pockets at r = 48.5 give chord

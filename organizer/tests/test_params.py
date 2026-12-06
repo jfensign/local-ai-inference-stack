@@ -12,11 +12,9 @@ to the human instead of silently resolving or editing the spec.
 
 import math
 
-import pytest
-
 import params
+import pytest
 from gen_scad import write_params_scad
-
 
 # ---------------------------------------------------------------- invariants
 

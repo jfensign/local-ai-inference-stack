@@ -31,7 +31,7 @@ strips (no drilling). A 440 mm shared base plate was rejected: it doesn't fit a
 
 **Capacity: 21 spinning + 12 fixed = 33 slots** for ~30 bottles (mostly 30 ml).
 
-> **Errata 2026-12-07 (plan Task 1 review):** pockets/tier 8→7 — eight Ø40 pockets at r 48.5 overlap (chord 2·48.5·sin(π/8) = 37.1 mm); seven give chord 42.09 mm, 2.1 mm webs, same 2.5 mm rim wall. Roller BOM 24→30: 24 cannot fit a PCD Ø27 race (adjacent chord 3.5 mm < Ø6); 10 per race × 3 races.
+> **Errata 2026-12-07 (plan Task 1 review):** pockets/tier 8→7 — eight Ø40 pockets at r 48.5 overlap (chord 2·48.5·sin(π/8) = 37.1 mm); seven give chord 42.09 mm, 2.1 mm webs, same 2.5 mm rim wall. Roller BOM 24→30: 24 cannot fit a PCD Ø27 race (adjacent chord 3.5 mm < Ø6); 10 per race × 3 races. Hub heights re-derived for the roller stack: hub top + ROLLER_H(5) must equal the next tier's z — 136−13 = **123** (T1) and 270−139 = **131** (T2), not 125/133; BOM row and post length (331 mm, cap flange top z=333) follow.
 
 ## Goals
 
@@ -89,7 +89,7 @@ strips (no drilling). A 440 mm shared base plate was rejected: it doesn't fit a
 
 | Part | Qty | Bed | Est. time |
 |---|---|---|---|
-| Carousel disc + hub (3 distinct: hub 125/133/stub 15) | 3 | flat Ø142 | ~2.5 h ea |
+| Carousel disc + hub (3 distinct: hub 123/131/stub 15) | 3 | flat Ø142 | ~2.5 h ea |
 | Base plate Ø150 × 8 (race) | 1 | flat | ~0.8 h |
 | Post segment Ø16 × 163 (socket ends) | 2 | standing | ~0.7 h ea |
 | Snap cap | 1 | standing | ~0.3 h |

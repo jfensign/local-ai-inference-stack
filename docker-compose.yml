@@ -334,6 +334,31 @@ services:
               count: all
               capabilities: [gpu]
 
+  pdf2epub:
+    # Local PDF -> reflowable EPUB3 service: drop PDFs into pdf2epub/inbox/;
+    # EPUBs + reports land in pdf2epub/library/ (see pdf2epub/README.md).
+    build: ./pdf2epub
+    container_name: pdf2epub
+    restart: unless-stopped
+    environment:
+      - HOST_UID=${HOST_UID:-1000}
+      - HOST_GID=${HOST_GID:-1000}
+    volumes:
+      - ./pdf2epub/inbox:/inbox
+      - ./pdf2epub/library:/library
+      - ./pdf2epub/quarantine:/quarantine
+      - ./pdf2epub/work:/work
+      - pdf2epub-models:/models
+    networks:
+      - ai-net
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: all
+              capabilities: [gpu]
+
 configs:
   qdrant_config:
     content: |
@@ -342,6 +367,7 @@ configs:
 volumes:
   prometheus_data:
   grafana_data:
+  pdf2epub-models:
 
 networks:
   ai-net:

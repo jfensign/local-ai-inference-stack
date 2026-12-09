@@ -337,12 +337,14 @@ services:
   pdf2epub:
     # Local PDF -> reflowable EPUB3 service: drop PDFs into pdf2epub/inbox/;
     # EPUBs + reports land in pdf2epub/library/ (see pdf2epub/README.md).
-    build: ./pdf2epub
+    build:
+      context: ./pdf2epub
+      # Run as this uid:gid so bind mounts stay writable without root.
+      args:
+        HOST_UID: ${HOST_UID:-1000}
+        HOST_GID: ${HOST_GID:-1000}
     container_name: pdf2epub
     restart: unless-stopped
-    environment:
-      - HOST_UID=${HOST_UID:-1000}
-      - HOST_GID=${HOST_GID:-1000}
     volumes:
       - ./pdf2epub/inbox:/inbox
       - ./pdf2epub/library:/library

@@ -125,6 +125,7 @@ services:
     volumes:
       - ./pi-agent-harness/workspace:/workspace
       - ./pi-agent-harness/.pi:/root/.pi
+      - ~/.config/pi-google-services:/root/.config/pi-google-services
     depends_on:
       - llama-swap
     ports:
@@ -146,7 +147,7 @@ services:
       - "8088:8080"
     environment:
       - CUDA_VISIBLE_DEVICES=0
-      - CUDA_DEVICE_MAX_CONNECTIONS=1
+      - CUDA_DEVICE_MAX_CONNECTIONS=4
     volumes:
       - type: bind
         source: ./models
@@ -155,6 +156,12 @@ services:
       # Strata is NOT read-only: the engine writes its runtime data into the
       # checkout dir (./strata on the host) — see setup-strata.sh.
       - ./strata:/strata
+      # Inkling 2 Mini (see scripts/download-inkling.sh): patched ninfer-all
+      # runtime, run recipes, and the strata-inkling2 build tree. models/ bind
+      # already exposes the .ninfer + GGUF payloads read-only.
+      - ./ninfer-all:/ninfer-all:ro
+      - ./configs:/configs:ro
+      - ./strata-inkling2-src:/strata-inkling2-src:ro
       - ./llama-swap/config.yaml:/etc/llama-swap/config/config.yaml
     networks:
       - ai-net
@@ -334,33 +341,6 @@ services:
               count: all
               capabilities: [gpu]
 
-  pdf2epub:
-    # Local PDF -> reflowable EPUB3 service: drop PDFs into pdf2epub/inbox/;
-    # EPUBs + reports land in pdf2epub/library/ (see pdf2epub/README.md).
-    build:
-      context: ./pdf2epub
-      # Run as this uid:gid so bind mounts stay writable without root.
-      args:
-        HOST_UID: ${HOST_UID:-1000}
-        HOST_GID: ${HOST_GID:-1000}
-    container_name: pdf2epub
-    restart: unless-stopped
-    volumes:
-      - ./pdf2epub/inbox:/inbox
-      - ./pdf2epub/library:/library
-      - ./pdf2epub/quarantine:/quarantine
-      - ./pdf2epub/work:/work
-      - pdf2epub-models:/models
-    networks:
-      - ai-net
-    deploy:
-      resources:
-        reservations:
-          devices:
-            - driver: nvidia
-              count: all
-              capabilities: [gpu]
-
 configs:
   qdrant_config:
     content: |
@@ -369,7 +349,6 @@ configs:
 volumes:
   prometheus_data:
   grafana_data:
-  pdf2epub-models:
 
 networks:
   ai-net:

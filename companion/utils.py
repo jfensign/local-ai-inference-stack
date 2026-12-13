@@ -66,7 +66,7 @@ async def forward_request(url: str,
 
         return Response(async_stream(), content_type='text/event-stream')
 
-    # Local stack patch (see Dockerfile): llama-swap / ninfer-serve can take
+    # Local stack patch (see Dockerfile): llama-swap / basalt serve can take
     # minutes to prefill a long RAG prompt on a 27B model; 30s 500s mid-flight.
     async with httpx.AsyncClient() as client:
         response = await client.request(

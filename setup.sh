@@ -33,9 +33,9 @@ else
   warn "docker daemon not reachable — start it and re-run"
 fi
 
-# llama-swap is built FROM a local ninfer:local image (root Dockerfile).
-if ! docker image inspect ninfer:local >/dev/null 2>&1; then
-  warn "image ninfer:local not found — the llama-swap build needs it (unified runtime with ninfer-serve under /usr/local)"
+# The llama-swap image COPYs the Basalt runtime from ./basalt (root Dockerfile).
+if [ ! -x ./basalt/bin/basalt ]; then
+  warn "./basalt runtime not found — run ./scripts/download-basalt.sh before the first 'docker compose up'"
 fi
 
 # --- 2. Runtime directories -------------------------------------------------
@@ -49,7 +49,7 @@ for d in models workspace qdrant_data \
          comfyui/storage-user/user-profile comfyui/storage-user/user-scripts; do
   mkdir -p "$d"
 done
-# siyuan (PUID 1000) and hf-downloader (HOST_UID) need to write here
+# siyuan (PUID 1000) and host-side model downloads (HOST_UID) need to write here
 chmod -R a+rwX workspace models 2>/dev/null || true
 
 # --- 3. .env ----------------------------------------------------------------
@@ -95,6 +95,6 @@ fi
 say "Setup complete."
 echo "  Next steps:"
 echo "    1. Fill in .env (SiYuan API token — see step 2 of the README)"
-echo "    2. Pull models into ./models via hf-downloader (see README 'Adding models')"
+echo "    2. Pull models into ./models with the host \`hf\` CLI (see README 'Adding models')"
 echo "    3. docker compose up -d"
 echo "    4. Verify: curl -s localhost:8080/health  (llama-swap)"

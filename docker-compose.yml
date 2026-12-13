@@ -17,32 +17,6 @@ services:
     command: ["serve", "--workspace=/siyuan/workspace/"]
     networks:
       - ai-net 
-  hf-downloader:
-    # Single sanctioned path for pulling models from the Hugging Face Hub.
-    # PREREQUISITE: goose, llama-swap, and ninfer consume artifacts from
-    # ./models (the repo's model store) — all model downloads MUST go through
-    # this container so artifacts land in the store those services bind-read.
-    build:
-      context: hf 
-      dockerfile: Dockerfile
-    image: hf-downloader:local
-    # Run as the host user (first-user uid 1000 on nearly all distros) so
-    # downloaded artifacts are host-manageable; override per-host with
-    # HOST_UID/HOST_GID in .env.
-    user: "${HOST_UID:-1000}:${HOST_GID:-1000}"
-    volumes:
-      - ./models:/models
-    environment:
-      # Cache (xet + HTTP) lives under the mounted /models so it is writable
-      # inside the container (the image's own $HOME is not mounted) and is
-      # reused across runs.
-      - HF_HOME=/models/.hf
-      - HF_XET_HIGH_PERFORMANCE=1
-      - HF_TOKEN=${HF_TOKEN:-}
-    # Usage (CLI is `hf` in huggingface_hub 1.x; `huggingface-cli` is a dead stub):
-    #    docker compose run --rm hf-downloader download <owner/repo> \
-    #       --local-dir /models/<name> [--include "*.gguf"]
-
   goose:
     build:
       context: goose
@@ -115,27 +89,6 @@ services:
               count: all
               capabilities: [gpu, utility, compute]
 
-  pi-agent-harness:
-    build:
-      context: ./pi-agent-harness
-      dockerfile: Dockerfile
-    restart: unless-stopped
-    tty: true
-    stdin_open: true
-    volumes:
-      - ./pi-agent-harness/workspace:/workspace
-      - ./pi-agent-harness/.pi:/root/.pi
-    depends_on:
-      - llama-swap
-    ports:
-      - "8002:8000"
-    environment:
-      - OPENAI_BASE_URL=http://llama-swap:8080/v1
-      - OPENAI_API_KEY=dummy-key
-      - BILI_CONFIG_FILE=/root/.pi/billion-context.json
-    networks:
-      - ai-net
-
   llama-swap:
     build:
       context: .
@@ -146,12 +99,16 @@ services:
       - "8088:8080"
     environment:
       - CUDA_VISIBLE_DEVICES=0
-      - CUDA_DEVICE_MAX_CONNECTIONS=1
+      - CUDA_DEVICE_MAX_CONNECTIONS=4
     volumes:
       - type: bind
         source: ./models
         target: /models
         read_only: true
+      # Strata is NOT read-only: the engine writes its runtime data into the
+      # checkout dir (./strata on the host) — see setup-strata.sh.
+      - ./strata:/strata
+      - ./configs:/configs:ro
       - ./llama-swap/config.yaml:/etc/llama-swap/config/config.yaml
     networks:
       - ai-net
@@ -173,7 +130,7 @@ services:
     depends_on:
       - llama-swap
     # Upstream llama-swap lives on ai-net; without it the scrape fails
-    # (llama_swap_up=0) and no ninfer_* / llamaswap_* series reach prometheus.
+    # (llama_swap_up=0) and no basalt_* / llamaswap_* series reach prometheus.
     networks:
       - default
       - ai-net
@@ -264,7 +221,7 @@ services:
       - OPENAI_TOKEN=sk-local
       # Auth token clients must present to call the companion's own API (from .env).
       - COMPANION_TOKEN=${COMPANION_TOKEN:-}
-      # Gated embedding models: reuse the stack-wide HF token (see hf-downloader).
+      # Gated embedding models: reuse the stack-wide HF token (.env).
       - HUGGINGFACE_HUB_TOKEN=${HF_TOKEN:-}
       # GPU is fully reserved by llama-swap; embeddings run on CPU.
       # - CUDA_VISIBLE_DEVICES=""
@@ -291,6 +248,7 @@ services:
       - "9090:9090"
     volumes:
       - ./prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ./prometheus/targets:/etc/prometheus/targets:ro
       - prometheus_data:/prometheus
     command:
       - '--config.file=/etc/prometheus/prometheus.yml'
@@ -317,6 +275,26 @@ services:
       - ./grafana/dashboards:/var/lib/grafana/dashboards:ro
     depends_on:
       - prometheus
+
+  # Discovers Basalt engine ports from llama-swap /running and rewrites the
+  # Prometheus file_sd targets file. Required because llama-swap mandates a
+  # dynamic ${PORT} per engine; static ports break its config validation.
+  basalt-sd:
+    image: python:3.12-alpine
+    restart: unless-stopped
+    volumes:
+      - ./scripts/basalt-sd.py:/sd/basalt-sd.py:ro
+      - ./prometheus/targets:/sd/targets
+    command: ["python", "/sd/basalt-sd.py"]
+    environment:
+      - LLAMA_SWAP_URL=http://llama-swap:8080
+      - SD_TARGETS_PATH=/sd/targets/basalt-targets.json
+      - SD_INTERVAL=15
+    depends_on:
+      - llama-swap
+    networks:
+      - default
+      - ai-net
 
   dcgm-exporter:
     image: nvcr.io/nvidia/k8s/dcgm-exporter:3.3.5-3.4.0-ubuntu22.04

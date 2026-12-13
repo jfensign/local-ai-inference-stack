@@ -50,7 +50,7 @@ jobs:
               yaml.safe_load(open(f))
               print(f"ok  {f}")
           for f in ["grafana/dashboards/llama-swap.json",
-                    "grafana/dashboards/ninfer.json",
+                    "grafana/dashboards/basalt.json",
                     "grafana/dashboards/qdrant.json"]:
               json.load(open(f))
               print(f"ok  {f}")

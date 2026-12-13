@@ -11,7 +11,7 @@
 #      "Too much data for declared Content-Length" (the upstream 500).
 #   2. Returns response.content (raw bytes) instead of response.text, so the
 #      upstream Content-Length is never broken by charset re-encoding.
-#   3. Non-stream forward timeout 30s -> 300s: llama-swap + ninfer-serve
+#   3. Non-stream forward timeout 30s -> 300s: llama-swap + basalt serve
 #      prefill for long RAG prompts on a 27B model can exceed 30s.
 #
 # Patch: model/rag_driver.py add_blocks()

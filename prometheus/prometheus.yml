@@ -16,8 +16,22 @@ scrape_configs:
     static_configs:
       - targets: ['qdrant:6333']
 
-  # ninfer metrics are proxied by llama-swap (job 'llama-swap-metrics', model label) —
-  # standalone ninfer:8087 target retired in fe5d6ec (consolidated into llama-swap)
+  # Basalt engine metrics: basalt serve exposes Prometheus text at /metrics
+  # (?format=prometheus) on a DYNAMIC port — llama-swap requires ${PORT} in
+  # cmd, so the engine port changes on every load. The basalt-sd sidecar
+  # (scripts/basalt-sd.py) polls llama-swap /running and rewrites the ready
+  # engines' real ports into the file_sd targets below; engines are bound
+  # 0.0.0.0 inside the llama-swap container (ai-net only, no host publish),
+  # so Prometheus reaches them at llama-swap:<port>. Scraping the engine
+  # directly avoids llama-swap's on-demand launch: a swapped-out model simply
+  # disappears from the targets file instead of spinning the GPU up every
+  # scrape. Series: basalt_*.
+  - job_name: 'basalt-engines'
+    scrape_interval: 15s
+    params: {format: ['prometheus']}
+    file_sd_configs:
+      - files: ['/etc/prometheus/targets/basalt-targets.json']
+        refresh_interval: 10s
 
   - job_name: 'dcgm-exporter'
     static_configs:

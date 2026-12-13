@@ -4,7 +4,7 @@
 
 A Docker Compose stack for running a fully local AI inference environment on a
 single-GPU machine: model serving behind one OpenAI-compatible endpoint
-(**llama-swap**), agent tooling (**goose**, pi-agent-harness), a knowledge base
+(**llama-swap**), an agent server (**goose**), a knowledge base
 with RAG (**SiYuan** + **Qdrant** + **siyuan-ai-companion**), plus optional
 **ComfyUI** and a Prometheus/Grafana telemetry stack.
 
@@ -19,12 +19,12 @@ own — none are baked into the stack.
                         ┌────────────────────────────────────────┐
  OpenAI clients ──────► │ llama-swap  :8080                      │
  (goose, companion,    │  OpenAI-compatible proxy that launches  │
-  pi-harness, curl)    │  & multiplexes per-model server procs   │
-                        │  (ninfer-serve examples below)         │
+  curl)                │  & multiplexes per-model server procs   │
+                        │  (basalt serve examples below)        │
                         └──────────────┬─────────────────────────┘
                                        │ spawns
                         ┌──────────────▼──────────┐
-                        │ ninfer-serve (per model)│  ./models (read-only)
+                        │ basalt serve (per model)│  ./models (read-only)
                         └─────────────────────────┘
 
  goose :3284 (agent server) ──► llama-swap (LLM backend)
@@ -32,7 +32,6 @@ own — none are baked into the stack.
  goose ──► siyuan :6806 (notes; api token from .env)
 
  siyuan-ai-companion :8001 (host) ──► siyuan :6806, qdrant, llama-swap
- pi-agent-harness :8002 ──► llama-swap (OPENAI_BASE_URL)
 
  comfyui :8188 (optional)                    ./models (read-only)
  telemetry: prometheus :9090, grafana :3033, dcgm-exporter :9400
@@ -42,10 +41,8 @@ own — none are baked into the stack.
 
 | Service | Port(s) | Purpose |
 | --- | --- | --- |
-| **llama-swap** | 8080 | Swap layer: one OpenAI endpoint over N model server processes, launched on demand from `llama-swap/config.yaml`. |
+| **llama-swap** | 8088 (host) → 8080 (container) | Swap layer: one OpenAI endpoint over N model server processes, launched on demand from `llama-swap/config.yaml`. |
 | **goose** | 3284 | Agent server (`serve --host 0.0.0.0`). LLM backend is llama-swap, not a public API. MCP extensions configured in `goose/config.yaml`. |
-| **pi-agent-harness** | 8002 | Headless pi coding-agent container; also uses llama-swap as its OpenAI backend. |
-| **hf-downloader** | — | Batch `hf` CLI for pulling model files into `./models` (writes as your host uid). |
 | **siyuan** | 6806 | Notes/knowledge base. Port is fixed by the b3log image (override requires customizing the image). |
 | **qdrant** | 6333, 6334 | Vector store: goose RAG collections + companion index. |
 | **siyuan-ai-companion** | 8001 (host) → 8000 (container) | RAG proxy over SiYuan notes into Qdrant, answering via llama-swap. |
@@ -59,11 +56,13 @@ own — none are baked into the stack.
   (≥ 24 GB)**; tune `--max-context` / KV settings and model selection to
   whatever you have.
 - Docker Engine + Compose plugin + [nvidia-container-toolkit](https://docs.nvidia.com/datacenter/cloud-native/container-toolkit/latest/install-guide.html).
-- A local **`ninfer:local`** Docker image shipping the ninfer runtime
-  (`ninfer-serve`) under `/usr/local` — the root `Dockerfile` copies its
-  `/usr/local` into the llama-swap image. Build it from your ninfer clone
-  before the first `docker compose up` (the clone is **not** vendored here).
-- (Optional) Hugging Face token for gated model repos.
+- A local **Basalt runtime** checkout at `./basalt` — run
+  `scripts/download-basalt.sh` before the first `docker compose up`: it
+  extracts the `jesdga95/basalt` release into `./basalt/` (the root
+  `Dockerfile` copies it to `/opt/basalt` in the llama-swap image) and
+  downloads the two `.basalt` model packs into `./models/`.
+- (Optional) Hugging Face token for gated model repos, and the `hf` CLI
+  (`pip install -U huggingface_hub`) for pulling models into `./models`.
 - (Optional) craft CLI binaries on the host (`*-craft-cli` under
   `/usr/bin` or `CRAFT_BIN_SRC`) — staged into `goose/craft-bin/` by
   `setup.sh` for goose's shell tool.
@@ -74,8 +73,8 @@ own — none are baked into the stack.
 git clone <your-repo-url> local-ai-inference-stack && cd local-ai-inference-stack
 ./setup.sh                 # prereqs, runtime dirs, .env, craft CLIs
 $EDITOR .env               # at minimum: SiYuan API token (see below)
-docker compose up -d       # builds llama-swap (needs ninfer:local) & starts
-curl -s localhost:8080/health
+docker compose up -d       # builds llama-swap (needs ./basalt) & starts
+curl -s localhost:8088/health
 ```
 
 On the **first boot only**: get the SiYuan API token from the UI
@@ -86,7 +85,7 @@ without it — see *Operational notes*).
 
 Then, in the llama-swap UI / API, request one of the model ids defined in
 `llama-swap/config.yaml` (e.g. `qwen3.8-27b`). The first request cold-starts
-its server process (`healthCheckTimeout: 300` gives it room).
+its server process (`healthCheckTimeout: 900` gives it room).
 
 To verify a fresh clone end-to-end, run `scripts/e2e.sh` — it clones the repo
 to a temp dir, runs `setup.sh`, brings the whole stack up on host ports
@@ -96,14 +95,75 @@ success. `E2E_REPO=<url-or-path>` points it at a specific clone source.
 
 ### Adding models
 
-1. Pull files into `./models` (owned by your host uid via `hf-downloader`):
+1. Pull files into `./models` with the host `hf` CLI (artifacts stay owned
+   by your host uid):
    ```bash
-   docker compose run --rm hf-downloader download <hf-repo> --local-dir ./models/<name>
+   hf download <hf-repo> --local-dir ./models/<name>
    ```
 2. Add a block to `llama-swap/config.yaml`: model id → server `cmd`
-   (the shipped entries are working examples for NInfer `.ninfer` checkpoints).
-3. Request that model id on `localhost:8080` — no restart of existing
+   (the shipped entries are working examples for Basalt `.basalt` packs —
+   see `scripts/download-basalt.sh` for where the packs come from).
+3. Request that model id on `localhost:8088` — no restart of existing
    processes needed; llama-swap spawns the new one on demand.
+
+### Strata (Qwen3.8-Flash-Next NVFP4, 125B MoE)
+
+A self-contained backend on the [Strata](https://github.com/Niko1221/Strata)
+engine, run inside the existing llama-swap container (no new service). One
+command, idempotent:
+
+```bash
+./setup-strata.sh
+```
+
+It clones Strata into `./strata` (pinned rev, git-ignored) and runs Strata's
+own setup inside the `llama-swap:local` image, which downloads the ~120 GiB
+NVFP4 GPTQ pack (resumable, sha256-verified) and generates
+`./strata/strata-nvfp4-nvfp4.json`. The first run takes a while; later runs skip
+completed phases.
+
+- **Use:** request `model: "strata-nvfp4"` on `localhost:8088` (that is
+  llama-swap's key, not the engine's model id).
+- **Cold load:** the first request blocks ~5 min while the 125B model loads
+  into RAM + GPU; the registry block's `healthCheckTimeout: 900` covers it,
+  and `ttl: 1800` keeps it resident for 30 min afterwards.
+- **Swap:** llama-swap stops a resident Basalt model to free the GPU before
+  loading Strata and swaps back after the TTL expires.
+
+### Basalt models (Qwen3.8-27B / Qwen4-35B-A3B)
+
+Served through the [Basalt](https://github.com/jesdga95/basalt) engine
+(CUDA 13 runtime installed inside the llama-swap image by the root
+`Dockerfile`). One command, idempotent:
+
+```bash
+./scripts/download-basalt.sh
+```
+
+It extracts the latest pinned release runtime into `./basalt/` and downloads
+the two `.basalt` packs (self-contained engine + tokenizer + sampling,
+21 GiB / 34 GiB) into `./models/`.
+
+- **Use:** request `model: "qwen3.8-27b"` or `"qwen4-35b-a3b"` on
+  `localhost:8088`. Each swap entry runs
+  `basalt serve --model <pack> --alias <entry name> --health-loading 503`;
+  `--alias` must match the entry name or the server answers
+  `model_not_found`.
+- **Cold load:** the first request blocks for several minutes while the pack
+  loads; `healthCheckTimeout: 900` covers it, `ttl: 1800` keeps the process
+  resident for 30 min afterwards.
+- **Concurrency:** `serve` defaults to `--max-running 1` — requests queue
+  instead of double-allocating KV on the single GPU.
+
+### Model routing cheatsheet
+
+| Task | Model | Why |
+| --- | --- | --- |
+| Coding / SWE-style agent work | `qwen4-35b-a3b` | A3B MoE: 3B active params, fastest tool-calling on this box |
+| Terminal / shell / debug assistant | `qwen3.8-27b` | dense 27B, tool-call reliability in tight loops |
+| Long context | `qwen3.8-27b` | dense weights hold long contexts better than the MoE here |
+| 128 K+ long context | `strata-nvfp4` | 125B MoE, biggest context budget |
+| General chat / cheap drafts | `qwen4-35b-a3b` | fast + queues behind `--max-running 1` |
 
 ## Configuration
 
@@ -122,9 +182,10 @@ success. `E2E_REPO=<url-or-path>` points it at a specific clone source.
 
 ## Operational notes
 
-- **GPU concurrency:** model `cmd`s use `--max-concurrency 1` to serialize on
-  the single GPU (two long contexts double-allocating KV kills the process);
-  `--pending-timeout-ms` keeps queued requests waiting instead of 500ing.
+- **GPU concurrency:** Basalt `serve` defaults to `--max-running 1`, so
+  requests queue on the single GPU instead of double-allocating KV (two long
+  contexts running at once kill the process). The engine streams progress
+  for the queued request while it waits.
 - **FastEmbed offline cache:** the qdrant RAG extension caches embedding
   weights at `/models/.hf/hub` with `HF_HUB_OFFLINE=1`. The cache root **must**
   be `/models/.hf/hub` (not `/models/.hf`) or the offline lookup misses.
@@ -138,12 +199,10 @@ success. `E2E_REPO=<url-or-path>` points it at a specific clone source.
   `SIYUAN_TOKEN` in `.env`, then `docker compose up -d` again so goose and
   siyuan-ai-companion pick it up. Until then the companion will not start
   (it aborts startup if it cannot reach the SiYuan API).
-- **`hf-downloader`** is a one-shot helper: it exits (code 2) right after
-  boot. That is expected — use `docker compose run --rm hf-downloader …`
 - **Craft CLIs:** bind mounts don't resolve symlinks, so goose gets **copies**
   in `goose/craft-bin/` (staged by `setup.sh`), mounted at `/opt/craft/bin`
   and prepended to `PATH` inside the container.
-- **Host networking:** `goose` and `pi-agent-harness` reach the host via the
+- **Host networking:** `goose` reaches the host via the
   `host.docker.internal` extra host; goose binds `0.0.0.0:3284`.
 - **Optional services:** drop `comfyui`, `prometheus`, `grafana`,
   `dcgm-exporter`, and `llama-swap-exporter` (and their network lines) for a
@@ -155,18 +214,18 @@ success. `E2E_REPO=<url-or-path>` points it at a specific clone source.
 a small custom exporter (`llama-swap-exporter`) wraps the llama-swap
 API + the engine's Prometheus endpoint, `dcgm-exporter` covers the GPU,
 and Prometheus scrapes both into three provisioned Grafana dashboards
-(`llama-swap Full Observability`, `NInfer - Inference Engine`, and a
+(`llama-swap Full Observability`, `Basalt - Inference Engine`, and a
 Qdrant overview). One screen covers exporter health, per-model token
 throughput, speculative-decoding stats, GPU VRAM/clock, and host load:
 
 ![llama-swap Full Observability dashboard](docs/llama-swap-dashboard.png)
 
 **GPU as a serialized resource.** llama-swap spawns one server process
-per model id on demand and keeps them idle; each server runs with
-`--max-concurrency 1` and a pending-request queue, so the single GPU
-never double-allocates KV while long contexts run. First request to a
-cold model pays a one-time server start (`healthCheckTimeout: 300`);
-everything after that is steady-state.
+per model id on demand and keeps them idle; each server admits one
+request at a time with a queue, so the single GPU never double-allocates
+KV while long contexts run. First request to a cold model pays a
+one-time server start (`healthCheckTimeout: 900`); everything after that
+is steady-state.
 
 **Deterministic first boot.** The SiYuan token flow (section above) is
 the one manual step by design: the token is kernel-generated, so the
@@ -179,5 +238,5 @@ same path used to validate every release from a fresh clone.
 - All credentials come from `.env` (git-ignored). Never commit tokens,
   client secrets, or refresh tokens — the tracked configs contain only
   placeholders.
-- The companion and pi-harness bind published ports for LAN use; front them
+- The companion binds a published port for LAN use; front it
   with a reverse proxy or firewall rules if this box isn't isolated.

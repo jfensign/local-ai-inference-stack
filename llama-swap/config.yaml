@@ -1,49 +1,74 @@
 # llama-swap model registry.
 #
-# The entries below are working examples for NInfer (.ninfer) checkpoints pulled
-# into ./models via hf-downloader. Swap in your own models: one block per model,
-# `cmd` = the server command that binds 127.0.0.1:${PORT} inside the llama-swap
-# container. llama-swap multiplexes a single OpenAI-compatible endpoint (port
-# 8080) over whichever entries have a live process, launching them on demand.
+# One block per model, `cmd` = the server command that binds 127.0.0.1:${PORT}
+# inside the llama-swap container. llama-swap multiplexes a single
+# OpenAI-compatible endpoint (port 8080) over whichever entries have a live
+# process, launching them on demand. The Qwen entries below are served by the
+# Basalt engine (jesdga95/basalt) from .basalt packs in ./models — see
+# scripts/download-basalt.sh. --alias must match the entry name so requests
+# naming this entry aren't 404ed by the server; --health-loading 503 keeps
+# llama-swap's readiness probe honest during the multi-minute model load.
 port: 8080
-healthCheckTimeout: 300
-globalTTL: 600
+healthCheckTimeout: 900
+globalTTL: 1800
 
 
 models:
-  qwen3.8-27b-uncensored:
-    # --max-concurrency 1: serialize on the single GPU so two long contexts can't
-    # double-allocate KV and kill the process (was: "upstream command exited
-    # prematurely" mid-stream). --pending-timeout-ms 600000: queued requests
-    # wait up to 10 min instead of 500ing with "request expired while waiting
-    # for admission" (default timeout < a 2nd long prefill's duration).
-    cmd: "ninfer-serve /models/NInfer/qwen3_8_27b_uncensored.ninfer --model-id qwen3.8-27b-uncensored --host 127.0.0.1 --port ${PORT} --draft-tokens 1 --spec mtp --max-context 181072 --kv-capacity auto --kv-dtype int8 --vision --default-max-tokens 32768 --max-concurrency 1 --max-pending-requests 8 --pending-timeout-ms 600000"
-
   qwen3.8-27b:
-    cmd: "ninfer-serve /models/NInfer/qwen3_8_27b_nvfp4.ninfer --model-id qwen3.8-27b --host 127.0.0.1 --port ${PORT} --spec mtp --draft-tokens 3 --lm-head-draft --max-context 120000 --kv-capacity auto --kv-dtype int8 --vision --max-concurrency 1 --max-pending-requests 8 --pending-timeout-ms 600000"
+    # Basalt, Qwen3.8-27B QUASAR NVFP4 (21.2 GiB pack). serve defaults to
+    # --max-running 1 (requests queue), which serializes the single GPU so two
+    # long contexts can't double-allocate KV.
+    cmd: >-
+      /opt/basalt/bin/basalt serve
+      --model /models/Qwen3.8-27B-QUASAR-NVFP4.basalt
+      --alias qwen3.8-27b --host 0.0.0.0 --port ${PORT}
+      --health-loading 503 --allowed-host llama-swap
+    checkEndpoint: /health
+    healthCheckTimeout: 900
+    ttl: 1800
 
-  qwen3.8-27b-imagegen:
-    cmd: >
-      ninfer-serve /models/NInfer/qwen3_8_27b_nvfp4.ninfer
-      --model-id qwen3.8-27b
-      --host 127.0.0.1 --port ${PORT}
-      --spec mtp --draft-tokens 3 --lm-head-draft
-      --max-context 131072
-      --kv-capacity auto --kv-dtype int8
-      --vision
+  qwen4-35b-a3b:
+    # Basalt, Qwen4-35B-A3B NVFP4 MoE (34.4 GiB pack).
+    cmd: >-
+      /opt/basalt/bin/basalt serve
+      --model /models/Qwen4-35B-A3B-NVFP4.basalt
+      --alias qwen4-35b-a3b --host 0.0.0.0 --port ${PORT}
+      --health-loading 503 --allowed-host llama-swap
+    checkEndpoint: /health
+    healthCheckTimeout: 900
+    ttl: 1800
 
   strata-nvfp4:
     # Strata engine, Qwen3.8-Flash-Next NVFP4 (125B MoE, GPTQ Strata pack).
-    # Self-contained under ./strata (gitignored, see setup-strata.sh): venv,
-    # prebuilt engine, ~119 GiB pack, runtime data. /health answers only once
-    # the model is fully loaded, so healthCheckTimeout covers the 4-6 min cold
-    # load. `exec` puts SIGTERM on the engine directly so the GPU frees <2s
-    # for llama-swap to swap a ninfer model in.
+    # v0.2.26 layout: Terminal (venv, server.py, run configs) lives in
+    # ./strata/terminal/; model data stays in ./strata/data/. /health answers
+    # only once the model is fully loaded, so healthCheckTimeout covers the
+    # 4-6 min cold load. `exec` puts SIGTERM on the engine directly so the
+    # GPU frees <2s for llama-swap to swap another model in.
     cmd: >-
-      sh -c 'cd /strata && exec .venv/bin/python serve/server.py
-      --engine strata --config /strata/strata-nvfp4-nvfp4.json --port ${PORT}'
+      sh -c 'cd /strata/terminal && exec .venv/bin/python serve/server.py
+      --engine strata --config /strata/terminal/strata-nvfp4-nvfp4.json
+      --port ${PORT}'
     env: ["STRATA_ALLOWED_HOSTS=llama-swap"]
     checkEndpoint: /health
     healthCheckTimeout: 900
     ttl: 1800
 
+  strata-qwen4:
+    # Strata engine, Qwen4-35B-A3B (q4-lite shape engine, Ultra build +
+    # PLE-Q8_0 + MTP drafter; 23.27 GiB of experts stay resident in VRAM).
+    # The engine component lives in the persistent ./strata/.components,
+    # selected via STRATA_COMPONENTS_DIR). Bypasses the generated run script
+    # because it hardcodes --port; llama-swap needs ${PORT}. /health answers
+    # only once the pack is loaded — Ultra loads through a RAM staging area,
+    # so the 900 s health budget matters.
+    cmd: >-
+      sh -c 'cd /strata/terminal && exec .venv/bin/python serve/server.py
+      --engine strata --config
+      /strata/terminal/strata-qwen4-35b-a3b-ultra.json --port ${PORT}'
+    env:
+      - "STRATA_ALLOWED_HOSTS=llama-swap"
+      - "STRATA_COMPONENTS_DIR=/strata/.components"
+    checkEndpoint: /health
+    healthCheckTimeout: 900
+    ttl: 1800

@@ -1,0 +1,5 @@
+# The llama-swap image only needs the extracted Basalt runtime (COPY basalt).
+# Without this, the build context would ship the whole repo (~700GB of models,
+# downloads, and runtime state) to the daemon.
+*
+!basalt

@@ -1,9 +1,0 @@
-inbox/*
-library/*
-quarantine/*
-work/*
-tools/
-.venv/
-tests/corpus/*
-!**/.gitkeep
-__pycache__/

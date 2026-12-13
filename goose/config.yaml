@@ -3,10 +3,10 @@
 # Mounted at /home/goose/.config/goose/config.yaml (see docker-compose.yml).
 #
 # Provider chain:
-#   goose -> llama-swap:8080 (OpenAI-compatible swap layer) -> ninfer-serve
-#   (ninfer-serve subprocess on 127.0.0.1 inside the llama-swap container;
-#   there is no standalone ninfer service since the unified-runtime
-#   consolidation — see README "NInfer Runtime (Unified)")
+#   goose -> llama-swap:8080 (OpenAI-compatible swap layer) -> basalt serve
+#   (basalt serve subprocess on 127.0.0.1 inside the llama-swap container;
+#   there is no standalone engine service — the engine is spawned per model
+#   by llama-swap from llama-swap/config.yaml)
 #
 # goose 1.30.0 compatibility notes (verified against the shipped binary):
 #   - The CLI resolves provider/model from the FLAT keys GOOSE_PROVIDER /
@@ -124,8 +124,9 @@ extensions:
       # directly by fastembed's define_cache_dir / TextEmbedding, so the env
       # var reaches the library). The HF hub cache layout is
       # <cache_dir>/models--<org>--<repo>/, and the models live under
-      # ./models/.hf/hub in the store (hf-downloader sets HF_HOME=/models/.hf, so
-      # hub/ is the cache root). Pointing this one level higher (/models/.hf)
+      # ./models/.hf/hub in the store (host-side hf downloads set
+      # HF_HOME=/models/.hf, so hub/ is the cache root). Pointing this one
+      # level higher (/models/.hf)
       # makes snapshot_download look for models--qdrant--all-MiniLM-L6-v2-onnx
       # in the wrong place and fail offline.
       # The default embedding model (sentence-transformers/all-MiniLM-L6-v2)

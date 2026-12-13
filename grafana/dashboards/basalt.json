@@ -53,9 +53,7 @@
       },
       "targets": [
         {
-          "expr": "sum(increase(ninfer_engine_committed_decode_tokens_total{job=\"llama-swap-metrics\"}[1m])) / 60",
-          "legendFormat": "decode tok/s",
-          "refId": "A"
+          "expr": "sum(rate(basalt_generation_tokens_total{job=\"llama-swap-metrics\"}[1m]))"
         }
       ],
       "title": "Decode Throughput (tokens/s)",
@@ -100,9 +98,7 @@
       },
       "targets": [
         {
-          "expr": "sum(increase(ninfer_engine_computed_prefill_tokens_total{job=\"llama-swap-metrics\"}[1m])) / 60",
-          "legendFormat": "prefill tok/s",
-          "refId": "A"
+          "expr": "sum(rate(basalt_prompt_tokens_total{job=\"llama-swap-metrics\"}[1m])) / 60"
         }
       ],
       "title": "Prefill Throughput (tokens/s)",
@@ -155,14 +151,12 @@
       },
       "targets": [
         {
-          "expr": "sum(ninfer_engine_running_requests{job=\"llama-swap-metrics\"})",
-          "legendFormat": "running",
-          "refId": "A"
+          "expr": "sum(basalt_requests_running{job=\"llama-swap-metrics\"})",
+          "legendFormat": "running"
         },
         {
-          "expr": "sum(ninfer_engine_waiting_requests{job=\"llama-swap-metrics\"})",
-          "legendFormat": "waiting",
-          "refId": "B"
+          "expr": "sum(basalt_requests_waiting{job=\"llama-swap-metrics\"})",
+          "legendFormat": "waiting"
         }
       ],
       "title": "Running / Waiting Requests",
@@ -215,12 +209,10 @@
       },
       "targets": [
         {
-          "expr": "histogram_quantile(0.95, sum by (le) (rate(ninfer_http_request_duration_seconds_bucket{job=\"llama-swap-metrics\",route=\"chat_completions\"}[5m])))",
-          "legendFormat": "p95",
-          "refId": "A"
+          "expr": "histogram_quantile(0.95, sum by (le) (rate(basalt_request_duration_seconds_bucket{job=\"llama-swap-metrics\"}[5m])))"
         }
       ],
-      "title": "Chat Latency p95",
+      "title": "E2E Latency p95",
       "type": "stat"
     },
     {
@@ -270,9 +262,7 @@
       },
       "targets": [
         {
-          "expr": "clamp(sum(rate(ninfer_speculative_accepted_tokens_total{job=\"llama-swap-metrics\"}[5m])) / clamp_min(sum(rate(ninfer_speculative_draft_tokens_total{job=\"llama-swap-metrics\"}[5m])), 1e-9), 0, 1)",
-          "legendFormat": "accepted/draft",
-          "refId": "A"
+          "expr": "clamp(sum(rate(basalt_draft_tokens_accepted_total{job=\"llama-swap-metrics\"}[5m])) / clamp_min(sum(rate(basalt_draft_tokens_total{job=\"llama-swap-metrics\"}[5m])), 1e-9), 0, 1)"
         }
       ],
       "title": "Speculative Acceptance Rate",
@@ -317,12 +307,10 @@
       },
       "targets": [
         {
-          "expr": "sum(rate(ninfer_speculative_rounds_total{job=\"llama-swap-metrics\"}[5m]))",
-          "legendFormat": "rounds/s",
-          "refId": "A"
+          "expr": "sum(rate(basalt_draft_tokens_total{job=\"llama-swap-metrics\"}[5m]))"
         }
       ],
-      "title": "Spec Rounds /s",
+      "title": "Draft Tokens /s",
       "type": "stat"
     },
     {
@@ -351,14 +339,12 @@
       "id": 20,
       "targets": [
         {
-          "expr": "sum(increase(ninfer_engine_computed_prefill_tokens_total{job=\"llama-swap-metrics\"}[1m])) / 60",
-          "legendFormat": "prefill tok/s",
-          "refId": "A"
+          "expr": "sum(rate(basalt_prompt_tokens_total{job=\"llama-swap-metrics\"}[1m])) / 60",
+          "legendFormat": "prefill tok/s"
         },
         {
-          "expr": "sum(increase(ninfer_engine_committed_decode_tokens_total{job=\"llama-swap-metrics\"}[1m])) / 60",
-          "legendFormat": "decode tok/s",
-          "refId": "B"
+          "expr": "sum(rate(basalt_generation_tokens_total{job=\"llama-swap-metrics\"}[1m]))",
+          "legendFormat": "decode tok/s"
         }
       ],
       "title": "Token Throughput (prefill vs decode)",
@@ -390,17 +376,15 @@
       "id": 21,
       "targets": [
         {
-          "expr": "sum(rate(ninfer_engine_decode_rounds_total{job=\"llama-swap-metrics\"}[1m]))",
-          "legendFormat": "rounds/s",
-          "refId": "A"
+          "expr": "histogram_quantile(0.95, sum by (le) (rate(basalt_time_per_output_token_seconds_bucket{job=\"llama-swap-metrics\"}[5m])))",
+          "legendFormat": "TPOT p95"
         },
         {
-          "expr": "sum(rate(ninfer_engine_decode_row_rounds_total{job=\"llama-swap-metrics\"}[1m])) / clamp_min(sum(rate(ninfer_engine_decode_rounds_total{job=\"llama-swap-metrics\"}[1m])), 1e-9)",
-          "legendFormat": "avg batch size",
-          "refId": "B"
+          "expr": "histogram_quantile(0.5, sum by (le) (rate(basalt_time_per_output_token_seconds_bucket{job=\"llama-swap-metrics\"}[5m])))",
+          "legendFormat": "TPOT p50"
         }
       ],
-      "title": "Decode Rounds & Average Batch Size",
+      "title": "Time Per Output Token (TPOT)",
       "type": "timeseries"
     },
     {
@@ -442,32 +426,19 @@
       "id": 30,
       "targets": [
         {
-          "expr": "sum(ninfer_engine_running_requests{job=\"llama-swap-metrics\"})",
-          "legendFormat": "running",
-          "refId": "A"
+          "expr": "sum(basalt_requests_running{job=\"llama-swap-metrics\"})",
+          "legendFormat": "running"
         },
         {
-          "expr": "sum(ninfer_engine_prefilling_requests{job=\"llama-swap-metrics\"})",
-          "legendFormat": "prefilling",
-          "refId": "B"
+          "expr": "sum(basalt_requests_waiting{job=\"llama-swap-metrics\"})",
+          "legendFormat": "waiting"
         },
         {
-          "expr": "sum(ninfer_engine_decode_ready_requests{job=\"llama-swap-metrics\"})",
-          "legendFormat": "decode_ready",
-          "refId": "C"
-        },
-        {
-          "expr": "sum(ninfer_engine_waiting_requests{job=\"llama-swap-metrics\"})",
-          "legendFormat": "waiting (FIFO ingress)",
-          "refId": "D"
-        },
-        {
-          "expr": "sum(ninfer_http_requests_in_progress{job=\"llama-swap-metrics\"})",
-          "legendFormat": "http in progress",
-          "refId": "E"
+          "expr": "sum(basalt_model_state{job=\"llama-swap-metrics\", state=\"loading\"})",
+          "legendFormat": "loading"
         }
       ],
-      "title": "Request Pipeline State",
+      "title": "Request Pipeline & Model State",
       "type": "timeseries"
     },
     {
@@ -496,19 +467,16 @@
       "id": 31,
       "targets": [
         {
-          "expr": "sum(rate(ninfer_speculative_draft_tokens_total{job=\"llama-swap-metrics\"}[5m]))",
-          "legendFormat": "draft tok/s",
-          "refId": "A"
+          "expr": "sum(rate(basalt_draft_tokens_total{job=\"llama-swap-metrics\"}[1m]))",
+          "legendFormat": "offered"
         },
         {
-          "expr": "sum(rate(ninfer_speculative_accepted_tokens_total{job=\"llama-swap-metrics\"}[5m]))",
-          "legendFormat": "accepted tok/s",
-          "refId": "B"
+          "expr": "sum(rate(basalt_draft_tokens_accepted_total{job=\"llama-swap-metrics\"}[1m]))",
+          "legendFormat": "accepted"
         },
         {
-          "expr": "sum(rate(ninfer_speculative_fallback_steps_total{job=\"llama-swap-metrics\"}[5m]))",
-          "legendFormat": "fallback steps/s",
-          "refId": "C"
+          "expr": "sum by (position) (rate(basalt_draft_position_accepted_total{job=\"llama-swap-metrics\"}[1m]))",
+          "legendFormat": "accepted @ {{position}}"
         }
       ],
       "title": "Speculative Draft vs Accepted Tokens",
@@ -553,17 +521,19 @@
       "id": 40,
       "targets": [
         {
-          "expr": "sum by (arena) (ninfer_memory_arena_bytes{job=\"llama-swap-metrics\",state=\"used\"})",
-          "legendFormat": "{{arena}} used",
-          "refId": "A"
+          "expr": "sum(basalt_gpu_memory_used_bytes{job=\"llama-swap-metrics\"})",
+          "legendFormat": "GPU used"
         },
         {
-          "expr": "sum by (arena) (ninfer_memory_arena_bytes{job=\"llama-swap-metrics\",state=\"peak\"})",
-          "legendFormat": "{{arena}} peak",
-          "refId": "B"
+          "expr": "sum(basalt_gpu_memory_total_bytes{job=\"llama-swap-metrics\"})",
+          "legendFormat": "GPU total"
+        },
+        {
+          "expr": "sum(basalt_ram_used_bytes{job=\"llama-swap-metrics\"})",
+          "legendFormat": "RAM used"
         }
       ],
-      "title": "Device Arena Memory by Arena",
+      "title": "GPU / RAM Memory",
       "type": "timeseries"
     },
     {
@@ -592,22 +562,19 @@
       "id": 41,
       "targets": [
         {
-          "expr": "ninfer_memory_kv_capacity_page_groups{job=\"llama-swap-metrics\"}",
-          "legendFormat": "KV page groups",
-          "refId": "A"
+          "expr": "basalt_conversation_cache_bytes{job=\"llama-swap-metrics\"}",
+          "legendFormat": "conversation cache"
         },
         {
-          "expr": "ninfer_memory_kv_capacity_max_page_groups{job=\"llama-swap-metrics\"}",
-          "legendFormat": "KV max page groups",
-          "refId": "B"
+          "expr": "basalt_max_context_tokens{job=\"llama-swap-metrics\"}",
+          "legendFormat": "max context tokens"
         },
         {
-          "expr": "ninfer_memory_available_after_startup_bytes{job=\"llama-swap-metrics\"}",
-          "legendFormat": "available after startup",
-          "refId": "C"
+          "expr": "sum(rate(basalt_prefix_cache_hit_tokens_total{job=\"llama-swap-metrics\"}[5m])) / clamp_min(sum(rate(basalt_prefix_cache_query_tokens_total{job=\"llama-swap-metrics\"}[5m])), 1e-9)",
+          "legendFormat": "prefix cache hit ratio"
         }
       ],
-      "title": "KV Cache Capacity & Headroom",
+      "title": "Caches & Context",
       "type": "timeseries"
     },
     {
@@ -649,22 +616,11 @@
       "id": 50,
       "targets": [
         {
-          "expr": "sum(rate(ninfer_http_requests_total{job=\"llama-swap-metrics\",status=~\"2..\"}[1m]))",
-          "legendFormat": "2xx",
-          "refId": "A"
-        },
-        {
-          "expr": "sum(rate(ninfer_http_requests_total{job=\"llama-swap-metrics\",status=~\"4..\"}[1m]))",
-          "legendFormat": "4xx",
-          "refId": "B"
-        },
-        {
-          "expr": "sum(rate(ninfer_http_requests_total{job=\"llama-swap-metrics\",status=~\"5..\"}[1m]))",
-          "legendFormat": "5xx",
-          "refId": "C"
+          "expr": "sum by (finished_reason) (rate(basalt_requests_finished_total{job=\"llama-swap-metrics\"}[1m]))",
+          "legendFormat": "{{finished_reason}}"
         }
       ],
-      "title": "Requests per Second by Status",
+      "title": "Requests Finished /s by Reason",
       "type": "timeseries"
     },
     {
@@ -693,22 +649,19 @@
       "id": 51,
       "targets": [
         {
-          "expr": "histogram_quantile(0.50, sum by (le) (rate(ninfer_http_request_duration_seconds_bucket{job=\"llama-swap-metrics\",route=\"chat_completions\"}[5m])))",
-          "legendFormat": "p50",
-          "refId": "A"
+          "expr": "histogram_quantile(0.5, sum by (le) (rate(basalt_request_duration_seconds_bucket{job=\"llama-swap-metrics\"}[5m])))",
+          "legendFormat": "p50"
         },
         {
-          "expr": "histogram_quantile(0.95, sum by (le) (rate(ninfer_http_request_duration_seconds_bucket{job=\"llama-swap-metrics\",route=\"chat_completions\"}[5m])))",
-          "legendFormat": "p95",
-          "refId": "B"
+          "expr": "histogram_quantile(0.95, sum by (le) (rate(basalt_request_duration_seconds_bucket{job=\"llama-swap-metrics\"}[5m])))",
+          "legendFormat": "p95"
         },
         {
-          "expr": "histogram_quantile(0.99, sum by (le) (rate(ninfer_http_request_duration_seconds_bucket{job=\"llama-swap-metrics\",route=\"chat_completions\"}[5m])))",
-          "legendFormat": "p99",
-          "refId": "C"
+          "expr": "histogram_quantile(0.99, sum by (le) (rate(basalt_request_duration_seconds_bucket{job=\"llama-swap-metrics\"}[5m])))",
+          "legendFormat": "p99"
         }
       ],
-      "title": "Request Latency Percentiles (chat_completions)",
+      "title": "E2E Request Latency Percentiles",
       "type": "timeseries"
     },
     {
@@ -737,12 +690,15 @@
       "id": 52,
       "targets": [
         {
-          "expr": "sum(ninfer_http_requests_in_progress{job=\"llama-swap-metrics\"})",
-          "legendFormat": "in progress",
-          "refId": "A"
+          "expr": "histogram_quantile(0.95, sum by (le) (rate(basalt_time_to_first_token_seconds_bucket{job=\"llama-swap-metrics\"}[5m])))",
+          "legendFormat": "TTFT p95"
+        },
+        {
+          "expr": "histogram_quantile(0.5, sum by (le) (rate(basalt_time_to_first_token_seconds_bucket{job=\"llama-swap-metrics\"}[5m])))",
+          "legendFormat": "TTFT p50"
         }
       ],
-      "title": "HTTP In-Progress",
+      "title": "Time to First Token (TTFT)",
       "type": "timeseries"
     },
     {
@@ -783,39 +739,20 @@
       },
       "targets": [
         {
-          "expr": "ninfer_model_info{job=\"llama-swap-metrics\"}",
-          "legendFormat": "attached",
-          "refId": "A"
-        },
-        {
-          "expr": "ninfer_uptime_seconds{job=\"llama-swap-metrics\"}",
-          "legendFormat": "uptime (s)",
-          "refId": "B"
-        },
-        {
-          "expr": "ninfer_max_context_tokens{job=\"llama-swap-metrics\"}",
-          "legendFormat": "max context",
-          "refId": "C"
-        },
-        {
-          "expr": "ninfer_max_concurrency{job=\"llama-swap-metrics\"}",
-          "legendFormat": "max concurrency",
-          "refId": "D"
-        },
-        {
-          "expr": "ninfer_max_pending_requests{job=\"llama-swap-metrics\"}",
-          "legendFormat": "max pending",
-          "refId": "E"
+          "expr": "basalt_model_state{job=\"llama-swap-metrics\"} == 1",
+          "legendFormat": "{{state}}",
+          "instant": true,
+          "format": "table"
         }
       ],
-      "title": "Engine",
+      "title": "Model State",
       "type": "stat"
     }
   ],
   "refresh": "10s",
   "schemaVersion": 38,
   "tags": [
-    "ninfer",
+    "basalt",
     "inference"
   ],
   "templating": {
@@ -840,7 +777,7 @@
     "to": "now"
   },
   "timezone": "browser",
-  "title": "NInfer - Inference Engine",
-  "uid": "ninfer",
+  "title": "Basalt - Inference Engine",
+  "uid": "basalt",
   "version": 1
 }

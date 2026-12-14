@@ -1,11 +1,13 @@
 #!/usr/bin/env bash
 # Download Basalt assets: runtime (GitHub release, linux-x64) + .basalt model
-# files for Qwen3.8-27B and Qwen4-35B-A3B (NVFP4 variants, 32GB-VRAM friendly).
+# packs for Qwen3.8-Flash-Next, Qwen3.8-Flash-Next-Uncensored and
+# Qwen4-35B-A3B-Unbound (NVFP4 variants, 32GB-VRAM friendly).
 #
 # Layout produced:
-#   ./basalt/                      <- extracted runtime, bin/basalt is the engine
-#   models/Qwen3.8-27B-QUASAR-NVFP4.basalt   (21.15 GB)
-#   models/Qwen4-35B-A3B-NVFP4.basalt        (34.38 GB)
+#   ./basalt/                                    <- extracted runtime, bin/basalt is the engine
+#   models/Qwen3.8-FN-NVFP4-DQ6_K.basalt         (131.68 GB)
+#   models/Qwen3.8-FN-Uncensored-NVFP4-DQ6_K.basalt (131.68 GB)
+#   models/Qwen4-35B-A3B-Unbound-NVFP4.basalt    (34.38 GB)
 #
 # Idempotent: re-running skips completed steps. Pin a release with BASALT_TAG=vX.Y.Z.
 set -euo pipefail
@@ -47,18 +49,33 @@ else
   echo "-- installed $(./basalt/bin/basalt --version 2>/dev/null || echo "$TAG (version check needs CUDA 13 libs; expected on host)")"
 fi
 
-echo "== [2/3] Qwen3.8-27B-QUASAR-NVFP4.basalt (21.15 GB)"
-if [ -s models/Qwen3.8-27B-QUASAR-NVFP4.basalt ]; then
-  echo "-- models/Qwen3.8-27B-QUASAR-NVFP4.basalt exists, skipping"
+echo "== [2/5] Qwen3.8-FN-NVFP4-DQ6_K.basalt (131.68 GB)"
+if [ -s models/Qwen3.8-FN-NVFP4-DQ6_K.basalt ]; then
+  echo "-- models/Qwen3.8-FN-NVFP4-DQ6_K.basalt exists, skipping"
 else
-  hf download jesdga/Qwen3.8-27B-Basalt Qwen3.8-27B-QUASAR-NVFP4.basalt --local-dir models
+  hf download jesdga/Qwen3.8-Flash-Next-Basalt Qwen3.8-FN-NVFP4-DQ6_K.basalt --local-dir models
 fi
 
-echo "== [3/3] Qwen4-35B-A3B-NVFP4.basalt (34.38 GB)"
-if [ -s models/Qwen4-35B-A3B-NVFP4.basalt ]; then
-  echo "-- models/Qwen4-35B-A3B-NVFP4.basalt exists, skipping"
+echo "== [3/5] Qwen3.8-FN-Uncensored-NVFP4-DQ6_K.basalt (131.68 GB)"
+if [ -s models/Qwen3.8-FN-Uncensored-NVFP4-DQ6_K.basalt ]; then
+  echo "-- models/Qwen3.8-FN-Uncensored-NVFP4-DQ6_K.basalt exists, skipping"
 else
-  hf download jesdga/Qwen4-35B-A3B-Basalt Qwen4-35B-A3B-NVFP4.basalt --local-dir models
+  hf download klee100/Qwen3.8-Flash-Next-Uncensored-Basalt \
+    Qwen3.8-FN-Uncensored-NVFP4-DQ6_K.basalt --local-dir models
 fi
+
+echo "== [4/5] Qwen4-35B-A3B-Unbound-NVFP4.basalt (34.38 GB)"
+if [ -s models/Qwen4-35B-A3B-Unbound-NVFP4.basalt ]; then
+  echo "-- models/Qwen4-35B-A3B-Unbound-NVFP4.basalt exists, skipping"
+else
+  hf download nokeepai/Qwen4-35B-A3B-Unbound-Basalt \
+    Qwen4-35B-A3B-Unbound-NVFP4.basalt SHA256SUMS.txt \
+    --local-dir models --revision v1.4
+fi
+
+echo "== [5/5] verify Unbound pack checksum"
+# SHA256SUMS.txt also lists a PLE-Q8_0 variant we do not download; check only
+# the NVFP4 pack we fetched, or --check fails on the missing file.
+(cd models && grep ' Qwen4-35B-A3B-Unbound-NVFP4.basalt$' SHA256SUMS.txt | sha256sum --check -)
 
 echo "ALL DOWNLOADS DONE $(date)"

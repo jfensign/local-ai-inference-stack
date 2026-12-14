@@ -15,60 +15,63 @@ globalTTL: 1800
 
 models:
   qwen3.8-27b:
-    # Basalt, Qwen3.8-27B QUASAR NVFP4 (21.2 GiB pack). serve defaults to
-    # --max-running 1 (requests queue), which serializes the single GPU so two
-    # long contexts can't double-allocate KV.
+    # Basalt, Qwen3.8-27B QUASAR NVFP4 (21.2 GiB pack). Kept per user decision
+    # (m02196): an active pi session is served by this alias, so it stays in
+    # the registry through the rebuild. No --max-context flag — the engine
+    # default is the known-good setting for the 27B dense model on the 32 GB
+    # card; serve defaults to --max-running 1 so requests queue and two long
+    # contexts can't double-allocate KV.
     cmd: >-
       /opt/basalt/bin/basalt serve
       --model /models/Qwen3.8-27B-QUASAR-NVFP4.basalt
       --alias qwen3.8-27b --host 0.0.0.0 --port ${PORT}
       --health-loading 503 --allowed-host llama-swap
+      --max-context 131072
     checkEndpoint: /health
     healthCheckTimeout: 900
     ttl: 1800
 
-  qwen4-35b-a3b:
-    # Basalt, Qwen4-35B-A3B NVFP4 MoE (34.4 GiB pack).
+  qwen3.8-flash-next:
+    # Basalt, Qwen3.8-Flash-Next NVFP4 (125B MoE, 131.7 GiB pack, DQ6_K dense
+    # projections). Experts stream from RAM/NVMe on the 32 GB card;
+    # --max-context is the KV capacity, tuned against engine load evidence
+    # (Strata precedent on this card: 131072 int8 KV).
     cmd: >-
       /opt/basalt/bin/basalt serve
-      --model /models/Qwen4-35B-A3B-NVFP4.basalt
-      --alias qwen4-35b-a3b --host 0.0.0.0 --port ${PORT}
+      --model /models/Qwen3.8-FN-NVFP4-DQ6_K.basalt
+      --alias qwen3.8-flash-next --host 0.0.0.0 --port ${PORT}
+      --max-context 131072 --kv int8
       --health-loading 503 --allowed-host llama-swap
     checkEndpoint: /health
     healthCheckTimeout: 900
     ttl: 1800
 
-  strata-nvfp4:
-    # Strata engine, Qwen3.8-Flash-Next NVFP4 (125B MoE, GPTQ Strata pack).
-    # v0.2.26 layout: Terminal (venv, server.py, run configs) lives in
-    # ./strata/terminal/; model data stays in ./strata/data/. /health answers
-    # only once the model is fully loaded, so healthCheckTimeout covers the
-    # 4-6 min cold load. `exec` puts SIGTERM on the engine directly so the
-    # GPU frees <2s for llama-swap to swap another model in.
+  qwen3.8-flash-next-uncensored:
+    # Basalt, Qwen3.8-Flash-Next Uncensored NVFP4 (klee100 abliterated build,
+    # 131.7 GiB pack, same format as qwen3.8-flash-next; carries the froggeric
+    # v22.5 chat template — send "high" for xhigh reasoning effort).
     cmd: >-
-      sh -c 'cd /strata/terminal && exec .venv/bin/python serve/server.py
-      --engine strata --config /strata/terminal/strata-nvfp4-nvfp4.json
-      --port ${PORT}'
-    env: ["STRATA_ALLOWED_HOSTS=llama-swap"]
+      /opt/basalt/bin/basalt serve
+      --model /models/Qwen3.8-FN-Uncensored-NVFP4-DQ6_K.basalt
+      --alias qwen3.8-flash-next-uncensored --host 0.0.0.0 --port ${PORT}
+      --max-context 131072 --kv int8
+      --health-loading 503 --allowed-host llama-swap
     checkEndpoint: /health
     healthCheckTimeout: 900
     ttl: 1800
 
-  strata-qwen4:
-    # Strata engine, Qwen4-35B-A3B (q4-lite shape engine, Ultra build +
-    # PLE-Q8_0 + MTP drafter; 23.27 GiB of experts stay resident in VRAM).
-    # The engine component lives in the persistent ./strata/.components,
-    # selected via STRATA_COMPONENTS_DIR). Bypasses the generated run script
-    # because it hardcodes --port; llama-swap needs ${PORT}. /health answers
-    # only once the pack is loaded — Ultra loads through a RAM staging area,
-    # so the 900 s health budget matters.
+  qwen4-35b-a3b-unbound:
+    # Basalt, Qwen4-35B-A3B Unbound NVFP4 (nokeepai, 34.4 GiB pack, IQ4_NL
+    # embedding). Pack exceeds the 32 GB card, so experts stream and the KV
+    # pool is bounded; --max-context starts conservative (Strata ran 131072
+    # with a 47 G staging cache — task-4 tunes this up or down from the engine
+    # startup log).
     cmd: >-
-      sh -c 'cd /strata/terminal && exec .venv/bin/python serve/server.py
-      --engine strata --config
-      /strata/terminal/strata-qwen4-35b-a3b-ultra.json --port ${PORT}'
-    env:
-      - "STRATA_ALLOWED_HOSTS=llama-swap"
-      - "STRATA_COMPONENTS_DIR=/strata/.components"
+      /opt/basalt/bin/basalt serve
+      --model /models/Qwen4-35B-A3B-Unbound-NVFP4.basalt
+      --alias qwen4-35b-a3b-unbound --host 0.0.0.0 --port ${PORT}
+      --max-context 65536 --kv int8
+      --health-loading 503 --allowed-host llama-swap
     checkEndpoint: /health
     healthCheckTimeout: 900
     ttl: 1800

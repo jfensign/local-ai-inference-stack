@@ -3,7 +3,7 @@
 # Prompt is generated in-process by python and sent via urllib, so no
 # shell argv length limit is hit. Model loads on demand via llama-swap.
 set -uo pipefail
-cd /home/joseph/llama-stack
+cd "$(dirname "$0")/.."
 LOG=logs/verify-longprompt-$(date +%Y%m%d-%H%M).log
 mkdir -p logs
 log(){ echo "[$(date '+%H:%M:%S')] $*" | tee -a "$LOG"; }
@@ -54,13 +54,13 @@ else
 fi
 
 # Re-pin this pi session's model so it is warm afterwards.
-log "re-pinning qwen3.8-27b..."
+log "re-pinning qwen3.8-flash-next..."
 for i in $(seq 1 60); do
   code=$(curl -s -o /dev/null -w '%{http_code}' -m 3000 -X POST \
     http://127.0.0.1:8088/v1/chat/completions \
     -H 'Content-Type: application/json' \
-    -d '{"model":"qwen3.8-27b","messages":[{"role":"user","content":"ping"}],"max_tokens":1}' 2>>"$LOG")
-  [ "$code" = 200 ] && { log "27b warm after ~$((i*20))s"; break; }
+    -d '{"model":"qwen3.8-flash-next","messages":[{"role":"user","content":"ping"}],"max_tokens":1}' 2>>"$LOG")
+  [ "$code" = 200 ] && { log "flash-next warm after ~$((i*20))s"; break; }
   sleep 20
 done
 log "DONE"

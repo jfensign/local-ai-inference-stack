@@ -1,8 +1,11 @@
 # Build the llama-swap image with the Basalt engine (github.com/jesdga95/basalt).
 #
-# PREREQ: run scripts/download-basalt.sh first — it extracts the Basalt runtime
-# into ./basalt/ (bin/basalt, serve/, data/, tools/). The COPY below fails with
-# a clear "not found" error if that step was skipped.
+# PREREQ: run scripts/download-basalt.sh --runtime-only first — it re-resolves
+# the latest Basalt release and extracts the runtime into ./basalt/ (bin/basalt,
+# serve/, data/, tools/). The COPY below fails with a clear "not found" error
+# if that step was skipped. scripts/build-image.sh runs both steps for you and
+# prints the Basalt version baked into the image; prefer it over a bare
+# `docker compose build llama-swap` so the engine is never stale.
 FROM ghcr.io/mostlygeek/llama-swap:unified-cuda
 
 # Basalt's binary links against the CUDA 13 runtime (libcudart.so.13,
@@ -19,6 +22,11 @@ COPY basalt /opt/basalt
 ENV LD_LIBRARY_PATH=/usr/local/cuda-13.5/targets/x86_64-linux/lib
 ENV PATH=/opt/basalt/bin:${PATH}
 
-# basalt serve is a Python server (serve/server.py); the C++ binary
-# dispatches to it and needs the pinned deps from the release tarball.
-RUN pip3 install --no-cache-dir --break-system-packages --ignore-installed -r /opt/basalt/requirements.txt
+# Basalt >= 0.9 changed the server's Python packaging: no more
+# requirements.txt — serve/ is a uv project (pyproject.toml + uv.lock, and
+# [tool.uv] package=false so it is never pip-installed itself). `basalt serve`
+# runs the interpreter in a .venv at the tree top when one exists, so create
+# it here from the lockfile (test group is not installed by default).
+RUN pip3 install --no-cache-dir --break-system-packages uv \
+    && cd /opt/basalt \
+    && uv sync --frozen

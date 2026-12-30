@@ -35,7 +35,7 @@ fi
 
 # The llama-swap image COPYs the Basalt runtime from ./basalt (root Dockerfile).
 if [ ! -x ./basalt/bin/basalt ]; then
-  warn "./basalt runtime not found — run ./scripts/download-basalt.sh before the first 'docker compose up'"
+  warn "./basalt runtime not found — run ./scripts/download-basalt.sh (or ./scripts/build-image.sh, which refreshes the runtime before every image build) before the first 'docker compose up'"
 fi
 
 # --- 2. Runtime directories -------------------------------------------------

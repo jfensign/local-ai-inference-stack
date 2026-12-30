@@ -1,8 +1,9 @@
 #!/bin/bash
 # Sequentially verify each new llama-swap alias after the Basalt rebuild.
-# Order: smallest first, 27b LAST so this pi session's model is warm at the end.
+# Order: smallest packs first, muse-glimmer-1.5-unbound LAST so the default
+# goose/pi model is warm at the end.
 set -uo pipefail
-cd /home/joseph/llama-stack
+cd "$(dirname "$0")/.."
 LOG=logs/verify-models-$(date +%Y%m%d-%H%M).log
 mkdir -p logs
 log(){ echo "[$(date '+%H:%M:%S')] $*" | tee -a "$LOG"; }
@@ -36,14 +37,14 @@ print(text[:280000])  # ~70k tokens
 PY
 )
 
-for m in qwen4-35b-a3b-unbound qwen3.8-flash-next qwen3.8-flash-next-uncensored qwen3.8-27b; do
+for m in muse-glimmer-1.5 nemochonk-nano nemochonk-nano-uncensored qwen3.8-flash-next-uncensored qwen3.8-flash-next deepseek-v4.1-flash-1214 muse-glimmer-1.5-unbound; do
   log "===== phase: $m ====="
   if wait_model "$m"; then snap_logs "$m"; else log "PHASE FAILED: $m"; fi
-  if [ "$m" = "qwen3.8-flash-next" ]; then
-    log "long-prompt test on qwen3.8-flash-next ($(echo -n "$LONGPROMPT" | wc -c) chars)"
+  if [ "$m" = "muse-glimmer-1.5-unbound" ]; then
+    log "long-prompt test on muse-glimmer-1.5-unbound ($(echo -n "$LONGPROMPT" | wc -c) chars)"
     if out=$(curl -sf -m 3000 -X POST http://127.0.0.1:8088/v1/chat/completions \
         -H 'Content-Type: application/json' \
-        -d "$(python3 -c 'import json,sys; print(json.dumps({"model":"qwen3.8-flash-next","messages":[{"role":"user","content":sys.argv[1]+" Reply with just: OK"}],"max_tokens":5}))' "$LONGPROMPT")"); then
+        -d "$(python3 -c 'import json,sys; print(json.dumps({"model":"muse-glimmer-1.5-unbound","messages":[{"role":"user","content":sys.argv[1]+" Reply with just: OK"}],"max_tokens":5}))' "$LONGPROMPT")"); then
       log "long-prompt 200 -> $(echo "$out" | head -c 200)"
     else
       log "long-prompt FAILED"

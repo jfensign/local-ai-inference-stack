@@ -48,3 +48,9 @@ prometheus/targets/*.json
 
 # Verification run logs (scripts/verify-*.sh)
 logs/
+*.pid
+__pycache__/
+dreamscape/
+hiddenamuraka-research/
+opportunity-crawler/
+*.log

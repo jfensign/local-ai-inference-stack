@@ -22,8 +22,8 @@
 
 # --- Provider (llama-swap swap layer, OpenAI-compatible) ---
 GOOSE_PROVIDER: openai
-GOOSE_MODEL: qwen3.8-27b
-GOOSE_CONTEXT_LIMIT: 160536
+GOOSE_MODEL: muse-glimmer-1.5-unbound
+GOOSE_CONTEXT_LIMIT: 500008
 OPENAI_HOST: http://llama-swap:8080
 OPENAI_API_KEY: sk-local
 

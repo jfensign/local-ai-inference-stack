@@ -14,23 +14,6 @@ globalTTL: 1800
 
 
 models:
-  qwen3.8-27b:
-    # Basalt, Qwen3.8-27B QUASAR NVFP4 (21.2 GiB pack). Kept per user decision
-    # (m02196): an active pi session is served by this alias, so it stays in
-    # the registry through the rebuild. No --max-context flag — the engine
-    # default is the known-good setting for the 27B dense model on the 32 GB
-    # card; serve defaults to --max-running 1 so requests queue and two long
-    # contexts can't double-allocate KV.
-    cmd: >-
-      /opt/basalt/bin/basalt serve
-      --model /models/Qwen3.8-27B-QUASAR-NVFP4.basalt
-      --alias qwen3.8-27b --host 0.0.0.0 --port ${PORT}
-      --health-loading 503 --allowed-host llama-swap
-      --max-context 131072
-    checkEndpoint: /health
-    healthCheckTimeout: 900
-    ttl: 1800
-
   qwen3.8-flash-next:
     # Basalt, Qwen3.8-Flash-Next NVFP4 (125B MoE, 131.7 GiB pack, DQ6_K dense
     # projections). Experts stream from RAM/NVMe on the 32 GB card;
@@ -40,7 +23,7 @@ models:
       /opt/basalt/bin/basalt serve
       --model /models/Qwen3.8-FN-NVFP4-DQ6_K.basalt
       --alias qwen3.8-flash-next --host 0.0.0.0 --port ${PORT}
-      --max-context 131072 --kv int8
+      --max-context 171072 --kv int8
       --health-loading 503 --allowed-host llama-swap
     checkEndpoint: /health
     healthCheckTimeout: 900
@@ -60,17 +43,83 @@ models:
     healthCheckTimeout: 900
     ttl: 1800
 
-  qwen4-35b-a3b-unbound:
-    # Basalt, Qwen4-35B-A3B Unbound NVFP4 (nokeepai, 34.4 GiB pack, IQ4_NL
-    # embedding). Pack exceeds the 32 GB card, so experts stream and the KV
-    # pool is bounded; --max-context starts conservative (Strata ran 131072
-    # with a 47 G staging cache — task-4 tunes this up or down from the engine
-    # startup log).
+  nemochonk-nano:
+    # Basalt, Mistral NemoChonk-Nano-95B-A7B-Preview ("Mistral 5 Nano"),
+    # jesdga/Mistral-5-Nano-Basalt MXFP4 pack, 55.15 GiB with vision.
+    # 95B total / ~7B active MoE; experts live in page-locked RAM and the
+    # 32 GB card keeps ~270 of 512 per layer resident (docs/models/mistral5.md).
+    # KV is tiny (~6.4 KB a position): 262144 costs ~1.6 GiB, leaving the
+    # expert tier near its 32 GB-card default. MTP drafter stays on (default
+    # --spec 4: 283-447 tok/s decode on a lone 5090). --vision dynamic is
+    # required for image input (encoder stages in page-locked RAM).
     cmd: >-
       /opt/basalt/bin/basalt serve
-      --model /models/Qwen4-35B-A3B-Unbound-NVFP4.basalt
-      --alias qwen4-35b-a3b-unbound --host 0.0.0.0 --port ${PORT}
-      --max-context 65536 --kv int8
+      --model /models/Mistral-5-Nano-Preview-MXFP4.basalt
+      --alias nemochonk-nano --host 0.0.0.0 --port ${PORT}
+      --max-context 262144 --kv int8 --vision dynamic
+      --health-loading 503 --allowed-host llama-swap
+    checkEndpoint: /health
+    healthCheckTimeout: 900
+    ttl: 1800
+
+  nemochonk-nano-uncensored:
+    # Basalt, NemoChonk-Nano "Heretic" (synthetic0x refusal-ablated edit of
+    # Mistral 5 Nano Preview), L3Digital pack converted with the converter at
+    # tag v0.9.0. Same 55.15 GiB geometry as nemochonk-nano above; experts
+    # untouched by the edit. Known 0.9.0 engine bug: two adjacent images in
+    # one message return HTTP 500 (fixed post-release in PR #3209).
+    cmd: >-
+      /opt/basalt/bin/basalt serve
+      --model /models/NemoChonk-Nano-95B-A7B-Heretic-MXFP4.basalt
+      --alias nemochonk-nano-uncensored --host 0.0.0.0 --port ${PORT}
+      --max-context 262144 --kv int8 --vision dynamic
+      --health-loading 503 --allowed-host llama-swap
+    checkEndpoint: /health
+    healthCheckTimeout: 900
+    ttl: 1800
+
+  muse-glimmer-1.5:
+    # Basalt v0.10.0, Muse Glimmer 1.5 30B NVFP4 (17.98 GiB pack).
+    # The vision tower streams from page-locked RAM; int8 KV keeps room for
+    # the global-attention cache on the single 32 GB card.
+    cmd: >-
+      /opt/basalt/bin/basalt serve
+      --model /models/Muse-Glimmer-1.5-30B-NVFP4.basalt
+      --alias muse-glimmer-1.5 --host 0.0.0.0 --port ${PORT}
+      --max-context 500008 --kv int8 --vision dynamic
+      --health-loading 503 --allowed-host llama-swap
+    checkEndpoint: /health
+    healthCheckTimeout: 900
+    ttl: 1800
+
+  muse-glimmer-1.5-unbound:
+    # Basalt, Muse Glimmer 1.5 30B Unbound NVFP4 (nokeepai,
+    # Muse-Glimmer-1.5-30B-Unbound-Basalt; 19.31 GB pack, SHA256
+    # verified). Same geometry/settings as muse-glimmer-1.5 above;
+    # the vision tower streams from page-locked RAM and int8 KV keeps
+    # room for the global-attention cache on the single 32 GB card.
+    cmd: >-
+      /opt/basalt/bin/basalt serve
+      --model /models/Muse-Glimmer-1.5-30B-Unbound-NVFP4.basalt
+      --alias muse-glimmer-1.5-unbound --host 0.0.0.0 --port ${PORT}
+      --max-context 500008 --kv int8 --vision dynamic
+      --health-loading 503 --allowed-host llama-swap
+    checkEndpoint: /health
+    healthCheckTimeout: 900
+    ttl: 1800
+
+  deepseek-v4.1-flash-1214:
+    # Basalt, DeepSeek-V4.1-Flash-1214 UD-IQ1_M (552B backbone / 8B active,
+    # ~260 GB pack, includes DSpark drafter and vision). Experts stream
+    # from RAM/NVMe on the 32 GB card; --vision dynamic required for images.
+    # --route-prior 0.1 routes CPU-resident experts toward VRAM-held ones
+    # (one-card measurement: 70% -> 81% VRAM picks, +24% conv / 2x struct /
+    # +19% prose); lossy: +0.0047 mean KLD, changes output.
+    cmd: >-
+      /opt/basalt/bin/basalt serve
+      --model /models/DeepSeek-V4.1-Flash-1214-UD-IQ1_M.basalt
+      --alias deepseek-v4.1-flash-1214 --host 0.0.0.0 --port ${PORT}
+      --max-context 131072 --kv fp8 --vision dynamic --route-prior 0.1
       --health-loading 503 --allowed-host llama-swap
     checkEndpoint: /health
     healthCheckTimeout: 900

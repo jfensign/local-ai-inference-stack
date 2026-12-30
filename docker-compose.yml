@@ -17,6 +17,25 @@ services:
     command: ["serve", "--workspace=/siyuan/workspace/"]
     networks:
       - ai-net 
+  siyuan-mcp:
+    # SiYuan MCP server (66 tools) over streamable HTTP at /mcp.
+    # Pi connects from the host via 127.0.0.1:3010; the server reaches SiYuan
+    # at http://siyuan:6806 on ai-net. Build context is ./siyuan-mcp.
+    image: siyuan-mcp:local
+    build:
+      context: siyuan-mcp
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    environment:
+      - SIYUAN_BASE_URL=http://siyuan:6806
+      - SIYUAN_TOKEN=${SIYUAN_TOKEN:-}
+      - SIYUAN_VERBOSE=${SIYUAN_VERBOSE:-0}
+    depends_on:
+      - siyuan
+    ports:
+      - "127.0.0.1:3010:3000"
+    networks:
+      - ai-net
   goose:
     build:
       context: goose
@@ -100,6 +119,13 @@ services:
     environment:
       - CUDA_VISIBLE_DEVICES=0
       - CUDA_DEVICE_MAX_CONNECTIONS=4
+    healthcheck:
+      # llama-swap answers /health even with every model unloaded.
+      test: ["CMD", "curl", "-fsS", "http://localhost:8080/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 20s
     volumes:
       - type: bind
         source: ./models
@@ -264,7 +290,7 @@ services:
     ports:
       - "3033:3000"
     environment:
-      - GF_SECURITY_ADMIN_PASSWORD=admin
+      - GF_SECURITY_ADMIN_PASSWORD=${GRAFANA_ADMIN_PASSWORD:-admin}
       - GF_USERS_ALLOW_SIGN_UP=false
     volumes:
       - grafana_data:/var/lib/grafana

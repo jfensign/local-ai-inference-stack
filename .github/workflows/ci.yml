@@ -32,8 +32,8 @@ jobs:
 
       - name: Syntax-check shell scripts
         run: |
-          bash -n setup.sh
-          bash -n scripts/e2e.sh
+          for f in setup.sh scripts/*.sh; do bash -n "$f"; done
+          echo "ok  shell syntax (all scripts)"
 
       - name: Validate YAML and JSON configs
         run: |
@@ -54,4 +54,25 @@ jobs:
                     "grafana/dashboards/qdrant.json"]:
               json.load(open(f))
               print(f"ok  {f}")
+
+          # Cross-file model consistency: the registry, goose's default,
+          # verify-models.sh and download-basalt.sh must agree. models/ is
+          # git-ignored, so packs themselves are checked on the host only.
+          import re
+          registry = yaml.safe_load(open("llama-swap/config.yaml"))["models"]
+          goose = open("goose/config.yaml").read()
+          default = re.search(r"^GOOSE_MODEL:\s*(\S+)", goose, re.M).group(1)
+          assert default in registry, f"GOOSE_MODEL {default} not in registry"
+          match = re.search(r"^for m in (.+); do",
+                            open("scripts/verify-models.sh").read(), re.M)
+          verify = match.group(1).split()
+          assert set(verify) == set(registry), (
+              f"verify-models {verify} != registry {sorted(registry)}")
+          script = open("scripts/download-basalt.sh").read()
+          for name, spec in registry.items():
+              pack = re.search(r"--model /models/(\S+)", spec["cmd"]).group(1)
+              assert pack in script, (
+                  f"{name}: {pack} not fetched by download-basalt.sh")
+          print(f"ok  model consistency: {len(registry)} "
+                f"models, default {default}")
           PY
